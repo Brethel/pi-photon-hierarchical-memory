@@ -7,7 +7,7 @@
 [![pi.dev](https://img.shields.io/badge/pi.dev-extension-8A2BE2)](https://pi.dev)
 [![Tests](https://img.shields.io/badge/tests-75%20passing-2EA44F)](package.json)
 [![BDD](https://img.shields.io/badge/spec-9%20feature%20files-00599C)](tests/features/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](#license)
+[![License: BSD 3-Clause](https://img.shields.io/badge/license-BSD_3--Clause-blue)](LICENSE)
 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20the%20project-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/brethel)
 
@@ -95,7 +95,7 @@ Phase 1 (MVP, heuristic digests) is done. Planned: cheap-model chunk summaries w
 
 ## License
 
-MIT.
+BSD 3-Clause — see [LICENSE](LICENSE).
 
 ---
 
