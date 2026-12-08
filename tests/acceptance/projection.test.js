@@ -1,0 +1,219 @@
+// BDD acceptance tests for recent-window (R2), tool-digests (R3),
+// and structure-preservation (R4) features.
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { projectMessages } from "../../src/project.js";
+import { DEFAULT_CONFIG } from "../../src/config.js";
+import { createStore } from "../../src/store.js";
+import { makeSessionDir } from "../helpers/mock-pi.js";
+
+const est = (t) => Math.max(1, Math.ceil(t.length / 4));
+
+function msg(role, text, extra = {}) {
+  return { role, text, ...extra };
+}
+
+describe("recent-window.feature — R2 verbatim recent window", () => {
+  it("Recent messages stay verbatim", () => {
+    // Given a conversation whose newest messages total less than keepRecentTokens
+    const messages = [
+      msg("user", "old message ".repeat(50)),
+      msg("user", "recent one"),
+      msg("assistant", "recent two"),
+    ];
+    // When the context is projected
+    const { messages: out, stats } = projectMessages(messages, {
+      estimator: est,
+      config: DEFAULT_CONFIG,
+      lookup: () => null,
+    });
+    // Then every message in the newest window is byte-identical
+    assert.equal(out[1].text, "recent one");
+    assert.equal(out[2].text, "recent two");
+    // And the message count and order are unchanged
+    assert.equal(out.length, 3);
+    assert.equal(out[0].role, "user");
+  });
+
+  it("Budget boundary is respected, not approximated upward", () => {
+    // Given a conversation where the last 2 messages exceed keepRecentTokens
+    const messages = [
+      msg("user", "old"),
+      msg("assistant", "y".repeat(600)), // 150 tokens
+      msg("user", "z".repeat(600)), // 150 tokens
+    ];
+    const config = { ...DEFAULT_CONFIG, keepRecentTokens: 200 };
+    // When the context is projected
+    const { messages: out } = projectMessages(messages, {
+      estimator: est,
+      config,
+      lookup: () => null,
+    });
+    // Then the newest message is untouched
+    assert.equal(out[2].text, "z".repeat(600));
+    // And the message that pushes the total over budget is in the digest zone
+    assert.ok(out[1].text.includes("⟨photon:digest"));
+  });
+});
+
+describe("tool-digests.feature — R3 tool-result digests", () => {
+  function setup(config = DEFAULT_CONFIG) {
+    const store = createStore({ filePath: `${makeSessionDir()}/store.jsonl` });
+    const entry = store.append({
+      toolCallId: "call-old",
+      tool: "bash",
+      input: { command: "grep -rn photon src" },
+      content: "src/x.js:3: photon here\nsecond line\n".repeat(40),
+      isError: false,
+    });
+    const messages = [
+      msg("user", "old user"),
+      msg("assistant", "old assistant"),
+      msg("toolResult", entry.content, {
+        toolName: "bash",
+        toolCallId: "call-old",
+        isError: false,
+      }),
+      msg("user", "recent question"),
+    ];
+    return { store, entry, messages, config };
+  }
+
+  it("Old tool result beyond toolContextTokens is digested", () => {
+    const { store, messages } = setup();
+    // When the context is projected (small budget forces digest)
+    const config = { ...DEFAULT_CONFIG, keepRecentTokens: 30, toolContextTokens: 5 };
+    const { messages: out } = projectMessages(messages, {
+      estimator: est,
+      config,
+      lookup: (id) => store.findByToolCallId(id),
+    });
+    const digested = out[2];
+    // Then its text starts with the marker
+    assert.ok(digested.text.startsWith("⟨photon:digest"));
+    // And contains id, tool name, input gist, outcome
+    assert.ok(digested.text.includes("call-old") || /id=[0-9a-f]{6}/.test(digested.text));
+    assert.ok(digested.text.includes("bash"));
+    assert.ok(digested.text.includes("grep -rn photon src"));
+    assert.ok(digested.text.includes("ok"));
+    // And ends with a recall hint naming the same id
+    assert.ok(digested.text.includes("memory_recall"));
+    // And the digest body is at most digestMaxTokens
+    const body = digested.text;
+    assert.ok(est(body) <= 5 + 60 + 40); // marker+gist+body+hint bounded
+  });
+
+  it("Error results keep the error outcome in the digest", () => {
+    const { store, messages } = setup();
+    messages[2].isError = true;
+    const config = { ...DEFAULT_CONFIG, keepRecentTokens: 30, toolContextTokens: 5 };
+    const { messages: out } = projectMessages(messages, {
+      estimator: est,
+      config,
+      lookup: (id) => store.findByToolCallId(id),
+    });
+    // Then the digest contains the outcome "error"
+    assert.ok(out[2].text.includes("error"));
+  });
+
+  it("Digests are stable across repeated projections", () => {
+    const { store, messages } = setup();
+    const config = { ...DEFAULT_CONFIG, keepRecentTokens: 30, toolContextTokens: 5 };
+    const args = { estimator: est, config, lookup: (id) => store.findByToolCallId(id) };
+    // When projected twice
+    const first = projectMessages(messages.map((m) => ({ ...m })), args).messages[2].text;
+    const second = projectMessages(messages.map((m) => ({ ...m })), args).messages[2].text;
+    // Then identical digest text
+    assert.equal(first, second);
+  });
+
+  it("A tool result with no store entry is digested inline, never invented", () => {
+    const messages = [
+      msg("user", "old user"),
+      msg("toolResult", "some original output here ".repeat(60), {
+        toolName: "bash",
+        toolCallId: "call-orphan",
+        isError: false,
+      }),
+      msg("user", "recent"),
+    ];
+    const config = { ...DEFAULT_CONFIG, keepRecentTokens: 30, toolContextTokens: 5 };
+    // When projected with a lookup that finds nothing
+    const { messages: out } = projectMessages(messages, {
+      estimator: est,
+      config,
+      lookup: () => null,
+    });
+    // Then digest is derived from the message text itself with a no-store hint
+    assert.ok(out[1].text.startsWith("⟨photon:digest"));
+    assert.ok(out[1].text.includes("some original output here".slice(0, 20)));
+    assert.ok(out[1].text.includes("not in store"));
+  });
+});
+
+describe("structure-preservation.feature — R4", () => {
+  it("Message skeleton is untouched", () => {
+    const messages = [
+      msg("user", "old user"),
+      msg("assistant", "old assistant", { hasToolCall: true, toolCallIds: ["t1"] }),
+      msg("toolResult", "result text ".repeat(80), {
+        toolName: "bash",
+        toolCallId: "t1",
+      }),
+      msg("assistant", "old follow-up"),
+      msg("user", "recent"),
+    ];
+    const config = { ...DEFAULT_CONFIG, keepRecentTokens: 30, toolContextTokens: 5 };
+    const { messages: out } = projectMessages(messages, {
+      estimator: est,
+      config,
+      lookup: () => null,
+    });
+    // Same length, same roles, same toolCallId sequence
+    assert.equal(out.length, messages.length);
+    assert.deepEqual(
+      out.map((m) => m.role),
+      messages.map((m) => m.role)
+    );
+    assert.deepEqual(
+      out.map((m) => m.toolCallId ?? null),
+      messages.map((m) => m.toolCallId ?? null)
+    );
+  });
+
+  it("Old user message keeps its first line", () => {
+    const firstLine = "Refactor the auth module";
+    const messages = [
+      msg("user", `${firstLine}\nHere are details:\n${"detail ".repeat(200)}`),
+      msg("user", "recent"),
+    ];
+    const config = { ...DEFAULT_CONFIG, keepRecentTokens: 30 };
+    const { messages: out } = projectMessages(messages, {
+      estimator: est,
+      config,
+      lookup: () => null,
+    });
+    // First line verbatim, marked as digest
+    assert.ok(out[0].text.startsWith(firstLine));
+    assert.ok(out[0].text.includes("⟨photon:digest"));
+  });
+
+  it("Assistant tool-call message is never orphaned", () => {
+    const messages = [
+      msg("assistant", "running the search", { hasToolCall: true, toolCallIds: ["t1"] }),
+      msg("toolResult", "big result ".repeat(100), { toolName: "bash", toolCallId: "t1" }),
+      msg("user", "recent"),
+    ];
+    const config = { ...DEFAULT_CONFIG, keepRecentTokens: 30, toolContextTokens: 5 };
+    const { messages: out } = projectMessages(messages, {
+      estimator: est,
+      config,
+      lookup: () => null,
+    });
+    // Assistant still exists before its tool result, result digested not deleted
+    assert.equal(out[0].role, "assistant");
+    assert.ok(out[0].hasToolCall);
+    assert.equal(out[1].role, "toolResult");
+    assert.ok(out[1].text.length > 0);
+  });
+});

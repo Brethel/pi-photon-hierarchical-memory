@@ -1,0 +1,83 @@
+// Context projection (R2–R4). Walks messages newest→oldest, keeps a verbatim
+// window, digests older tool results and message text. Never adds, removes,
+// reorders, or merges messages. Input is never mutated.
+import { digestToolResult, digestUserMessage, digestAssistantMessage, gistInput } from "./digest.js";
+import { estimateTokens } from "./estimator.js";
+
+// Zone computation: verbatim window = newest messages whose total estimated
+// tokens fit keepRecentTokens (the message that pushes over budget is the
+// first digest-zone message).
+export function computeZones(messages, { estimator = estimateTokens, config }) {
+  let acc = 0;
+  let verbatimStart = messages.length;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const cost = estimator(messages[i].text);
+    if (acc + cost > config.keepRecentTokens) break;
+    acc += cost;
+    verbatimStart = i;
+  }
+  return { verbatimStart, digestStart: 0, digestEnd: verbatimStart };
+}
+
+export function projectMessages(messages, { estimator = estimateTokens, config, lookup }) {
+  const zones = computeZones(messages, { estimator, config });
+  const out = messages.map((m) => ({ ...m }));
+  const tokensBefore = out.reduce((n, m) => n + estimator(m.text), 0);
+  const stats = {
+    tokensBefore,
+    tokensAfter: 0,
+    savedTokens: 0,
+    verbatimStart: zones.verbatimStart,
+    digestedToolResults: 0,
+    digestedMessages: 0,
+    changed: false,
+  };
+  if (zones.verbatimStart === 0) {
+    stats.tokensAfter = tokensBefore;
+    return { messages: out, stats };
+  }
+
+  // Older tool results (newest-first within digest zone) share a verbatim
+  // budget of toolContextTokens; beyond it they are digested.
+  let toolBudget = config.toolContextTokens;
+  for (let i = zones.verbatimStart - 1; i >= 0; i--) {
+    const m = out[i];
+    if (m.role !== "toolResult") continue;
+    const cost = estimator(m.text);
+    if (toolBudget >= cost) {
+      toolBudget -= cost;
+      continue;
+    }
+    const entry = lookup ? lookup(m.toolCallId) : null;
+    m.text = digestToolResult({
+      id: entry ? entry.id : null,
+      tool: m.toolName ?? "tool",
+      inputGist: entry ? gistInput(entry.input) : "(input not recorded)",
+      outcome: m.isError ? "error" : "ok",
+      body: entry ? entry.content : m.text,
+      maxTokens: config.digestMaxTokens,
+      estimator,
+      inStore: Boolean(entry),
+    });
+    stats.digestedToolResults++;
+    stats.changed = true;
+  }
+
+  // Older user/assistant messages become digest lines. First line of user
+  // messages survives verbatim (R4). Tool-call messages keep their metadata.
+  for (let i = 0; i < zones.verbatimStart; i++) {
+    const m = out[i];
+    if (m.role === "toolResult") continue;
+    if (m.role === "user") {
+      m.text = digestUserMessage(m.text, { maxTokens: config.digestMaxTokens, estimator });
+    } else {
+      m.text = digestAssistantMessage(m.text, { maxTokens: config.digestMaxTokens, estimator });
+    }
+    stats.digestedMessages++;
+    stats.changed = true;
+  }
+
+  stats.tokensAfter = out.reduce((n, m) => n + estimator(m.text), 0);
+  stats.savedTokens = Math.max(0, tokensBefore - stats.tokensAfter);
+  return { messages: out, stats };
+}

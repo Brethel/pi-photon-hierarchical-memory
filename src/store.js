@@ -1,0 +1,105 @@
+// Append-only JSONL store for verbatim tool results (R1, R9).
+// One file per session, inside the session directory. Writes are size-capped.
+import { mkdirSync, appendFileSync, readFileSync, existsSync } from "node:fs";
+import { dirname } from "node:path";
+import { randomBytes } from "node:crypto";
+
+const DEFAULT_MAX_ENTRY_BYTES = 65536;
+const ID_BYTES = 3; // 6 hex chars, matches digest marker examples
+
+function newId() {
+  return randomBytes(ID_BYTES).toString("hex");
+}
+
+export function createStore({ filePath, maxEntryBytes = DEFAULT_MAX_ENTRY_BYTES }) {
+  if (!filePath || typeof filePath !== "string") {
+    throw new Error("createStore: filePath is required");
+  }
+  mkdirSync(dirname(filePath), { recursive: true });
+
+  function readAll() {
+    if (!existsSync(filePath)) return [];
+    const lines = readFileSync(filePath, "utf8").split("\n");
+    const entries = [];
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      try {
+        entries.push(JSON.parse(line));
+      } catch {
+        // malformed line (partial write): skip, never crash reads (R9)
+      }
+    }
+    return entries;
+  }
+
+  return {
+    filePath,
+
+    // Appends verbatim content; truncates at maxEntryBytes with a flag.
+    // Returns the stored entry. Validates input at this trust boundary.
+    append(entry) {
+      if (entry === null || typeof entry !== "object") {
+        throw new Error("store.append: entry must be an object");
+      }
+      const { toolCallId, tool, input, content, isError = false } = entry;
+      if (!toolCallId) throw new Error("store.append: entry toolCallId is required");
+      if (!tool) throw new Error("store.append: entry tool is required");
+      if (typeof content !== "string") throw new Error("store.append: entry content must be a string");
+      let stored = content;
+      let truncated = false;
+      if (Buffer.byteLength(stored, "utf8") > maxEntryBytes) {
+        stored = Buffer.from(stored, "utf8").subarray(0, maxEntryBytes).toString("utf8");
+        truncated = true;
+      }
+      const record = {
+        id: newId(),
+        ts: Date.now(),
+        toolCallId,
+        tool,
+        input: input ?? {},
+        content: stored,
+        isError: Boolean(isError),
+        truncated,
+      };
+      appendFileSync(filePath, JSON.stringify(record) + "\n", "utf8");
+      return record;
+    },
+
+    count() {
+      return readAll().length;
+    },
+
+    all() {
+      return readAll();
+    },
+
+    findById(id) {
+      return readAll().find((e) => e.id === id) ?? null;
+    },
+
+    findByToolCallId(toolCallId) {
+      // newest match wins (parallel duplicate ids are not expected but safe)
+      const all = readAll();
+      for (let i = all.length - 1; i >= 0; i--) {
+        if (all[i].toolCallId === toolCallId) return all[i];
+      }
+      return null;
+    },
+
+    // Literal substring search, case-insensitive, newest first.
+    // query is treated as plain text only (R9): no regex, no path handling.
+    search(query, { limit = 20, maxChars = Infinity } = {}) {
+      if (typeof query !== "string" || query.length === 0) return [];
+      const needle = query.toLowerCase();
+      const hits = [];
+      const all = readAll();
+      for (let i = all.length - 1; i >= 0 && hits.length < limit; i--) {
+        const e = all[i];
+        if (e.content.toLowerCase().includes(needle)) {
+          hits.push(maxChars < Infinity ? { ...e, content: e.content.slice(0, maxChars) } : e);
+        }
+      }
+      return hits;
+    },
+  };
+}

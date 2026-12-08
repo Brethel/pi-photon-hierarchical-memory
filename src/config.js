@@ -1,0 +1,84 @@
+// Config loading + validation. Budgets mirror PHOTON's runtime knobs
+// (see docs/PLAN.md §5). Defaults; global file; trusted project file.
+import { readFileSync } from "node:fs";
+
+export const DEFAULT_CONFIG = {
+  keepRecentTokens: 6000, // verbatim window (R2)
+  toolContextTokens: 3000, // verbatim budget for older tool results (R3)
+  chunkTokens: 2048, // digest grouping granularity (informational in v1)
+  digestMaxTokens: 60, // digest body cap (R3)
+  retrievalChars: 2048, // memory_recall output cap (R5)
+  maxStoreEntryBytes: 65536, // per-entry store cap (R1, R9)
+  digestModel: "heuristic", // "heuristic" | "auto" (phase 2)
+  pinErrorResults: true, // salience heuristic (R3)
+  enabled: true,
+};
+
+const BUDGET_KEYS = ["keepRecentTokens", "toolContextTokens", "chunkTokens", "digestMaxTokens", "retrievalChars", "maxStoreEntryBytes"];
+const BOOL_KEYS = ["pinErrorResults", "enabled"];
+const STRING_KEYS = ["digestModel"];
+const ALL_KEYS = [...BUDGET_KEYS, ...BOOL_KEYS, ...STRING_KEYS];
+
+function isPositiveInt(v) {
+  return typeof v === "number" && Number.isInteger(v) && v > 0;
+}
+
+// Returns { config, errors[] }. Valid keys overwrite defaults; invalid keys
+// keep defaults and produce an error naming the key.
+export function validateConfig(raw) {
+  const config = { ...DEFAULT_CONFIG };
+  const errors = [];
+  if (raw === undefined || raw === null) return { config, errors };
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    return { config, errors: ["config must be a JSON object"] };
+  }
+  for (const [key, value] of Object.entries(raw)) {
+    if (!ALL_KEYS.includes(key)) {
+      errors.push(`unknown config key "${key}"`);
+      continue;
+    }
+    if (BUDGET_KEYS.includes(key)) {
+      if (isPositiveInt(value)) config[key] = value;
+      else errors.push(`config key "${key}" must be a positive integer, got ${JSON.stringify(value)}`);
+    } else if (BOOL_KEYS.includes(key)) {
+      if (typeof value === "boolean") config[key] = value;
+      else errors.push(`config key "${key}" must be a boolean, got ${JSON.stringify(value)}`);
+    } else if (STRING_KEYS.includes(key)) {
+      if (typeof value === "string" && value.length > 0) config[key] = value;
+      else errors.push(`config key "${key}" must be a non-empty string`);
+    }
+  }
+  return { config, errors };
+}
+
+function readJsonFile(path, errors) {
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch (err) {
+    errors.push(`cannot read config ${path}: ${err.message}`);
+    return undefined;
+  }
+}
+
+// opts: { globalPath?, projectPath?, projectTrusted, globalConfig?, projectConfig? }
+// Explicit config objects (test seam) take precedence over file paths.
+export function loadConfig(opts = {}) {
+  const errors = [];
+  let merged = {};
+  if (opts.globalConfig !== undefined) {
+    merged = { ...merged, ...opts.globalConfig };
+  } else if (opts.globalPath) {
+    merged = { ...merged, ...readJsonFile(opts.globalPath, errors) };
+  }
+  const trusted = opts.projectTrusted !== false;
+  if (opts.projectConfig !== undefined) {
+    if (trusted) merged = { ...merged, ...opts.projectConfig };
+  } else if (opts.projectPath && trusted) {
+    // R9: project-local config is only read for trusted projects.
+    merged = { ...merged, ...readJsonFile(opts.projectPath, errors) };
+  }
+  const { config, errors: validationErrors } = validateConfig(merged);
+  return { config, errors: [...errors, ...validationErrors] };
+}
+
+export { estimateTokens as estimateTokensDefault } from "./estimator.js";

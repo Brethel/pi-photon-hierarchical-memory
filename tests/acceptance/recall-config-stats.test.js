@@ -1,0 +1,121 @@
+// BDD acceptance tests for recall (R5), config (R7), stats (R8),
+// store-safety (R9).
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync, existsSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createStore } from "../../src/store.js";
+import { recall } from "../../src/recall.js";
+import { loadConfig, DEFAULT_CONFIG } from "../../src/config.js";
+import { makeSessionDir } from "../helpers/mock-pi.js";
+
+describe("recall.feature — R5", () => {
+  function store() {
+    return createStore({ filePath: `${makeSessionDir()}/store.jsonl` });
+  }
+
+  it("Recall by id returns the exact original", () => {
+    // Given a store containing entry id with verbatim text
+    const s = store();
+    const entry = s.append({
+      toolCallId: "c1",
+      tool: "bash",
+      input: {},
+      content: "line one\nexit code 3",
+    });
+    // When memory_recall is called with that id
+    const reply = recall(s, { id: entry.id }, { retrievalChars: 2048 });
+    // Then the reply contains exactly the original text
+    assert.ok(reply.includes("line one\nexit code 3"));
+    // And states it is the exact original
+    assert.ok(reply.toLowerCase().includes("exact original"));
+  });
+
+  it("Recall by query returns bounded verbatim matches, newest first", () => {
+    // Given a store with 3 matching entries and 1 non-matching entry
+    const s = store();
+    const m1 = s.append({ toolCallId: "a", tool: "bash", input: {}, content: "exit code 1 alpha" });
+    const m2 = s.append({ toolCallId: "b", tool: "bash", input: {}, content: "nothing here" });
+    const m3 = s.append({ toolCallId: "c", tool: "bash", input: {}, content: "exit code 2 beta" });
+    const m4 = s.append({ toolCallId: "d", tool: "bash", input: {}, content: "exit code 4 gamma" });
+    // When memory_recall is called with query "exit code"
+    const reply = recall(s, { query: "exit code" }, { retrievalChars: 2048 });
+    // Then every matching entry id in newest-first order, no non-matching
+    const idx = (e) => reply.indexOf(e.id);
+    assert.ok(idx(m4) >= 0 && idx(m3) >= 0 && idx(m1) >= 0);
+    assert.ok(idx(m4) < idx(m3) && idx(m3) < idx(m1));
+    assert.ok(!reply.includes("nothing here"));
+    // And matches are verbatim capped at the retrieval budget
+    const big = s.append({ toolCallId: "e", tool: "read", input: {}, content: "exit code 5 " + "x".repeat(5000) });
+    const capped = recall(s, { query: "exit code" }, { retrievalChars: 300 });
+    assert.ok(capped.includes(big.id));
+    assert.ok(capped.length < 5000);
+  });
+
+  it("Recall with unknown id reports the miss without guessing", () => {
+    // Given a store without that id
+    const s = store();
+    // When called
+    const reply = recall(s, { id: "zzzzzz" }, { retrievalChars: 2048 });
+    // Then miss is reported, no content listed
+    assert.ok(reply.includes("not in store") || reply.toLowerCase().includes("not found"));
+    assert.equal(reply.includes("exact original"), false);
+  });
+});
+
+describe("config.feature — R7", () => {
+  const tmp = () => mkdtempSync(join(tmpdir(), "photon-cfg-"));
+
+  it("Defaults are used without config files", () => {
+    const { config } = loadConfig({ projectTrusted: true });
+    assert.equal(config.keepRecentTokens, 6000);
+    assert.equal(config.toolContextTokens, 3000);
+    assert.equal(config.chunkTokens, 2048);
+    assert.equal(config.digestMaxTokens, 60);
+  });
+
+  it("Project config overrides defaults for a trusted project", () => {
+    const dir = tmp();
+    writeFileSync(join(dir, "photon-memory.json"), JSON.stringify({ keepRecentTokens: 1000 }));
+    const { config } = loadConfig({ projectPath: join(dir, "photon-memory.json"), projectTrusted: true });
+    assert.equal(config.keepRecentTokens, 1000);
+    assert.equal(config.toolContextTokens, DEFAULT_CONFIG.toolContextTokens);
+  });
+
+  it("Invalid budgets are rejected with a clear error", () => {
+    const dir = tmp();
+    writeFileSync(join(dir, "photon-memory.json"), JSON.stringify({ keepRecentTokens: -5 }));
+    const { config, errors } = loadConfig({ projectPath: join(dir, "photon-memory.json"), projectTrusted: true });
+    assert.ok(errors.some((e) => e.includes("keepRecentTokens")));
+    assert.equal(config.keepRecentTokens, DEFAULT_CONFIG.keepRecentTokens);
+  });
+
+  it("Project config is not read from untrusted projects", () => {
+    const dir = tmp();
+    const file = join(dir, "photon-memory.json");
+    writeFileSync(file, JSON.stringify({ keepRecentTokens: 1000 }));
+    const { config } = loadConfig({ projectPath: file, projectTrusted: false });
+    assert.equal(config.keepRecentTokens, DEFAULT_CONFIG.keepRecentTokens);
+    assert.ok(existsSync(file)); // file untouched
+  });
+});
+
+describe("store-safety.feature — R9", () => {
+  it("Store lives inside the session directory", () => {
+    const sessionDir = makeSessionDir();
+    const store = createStore({ filePath: join(sessionDir, "photon-memory", "test-session.jsonl") });
+    store.append({ toolCallId: "a", tool: "bash", input: {}, content: "x" });
+    assert.ok(store.filePath.startsWith(sessionDir));
+    assert.ok(existsSync(store.filePath));
+  });
+
+  it("Search treats query as literal text and returns only stored text", () => {
+    const s = createStore({ filePath: `${makeSessionDir()}/store.jsonl` });
+    s.append({ toolCallId: "a", tool: "bash", input: {}, content: "seen ../../etc/passwd in logs" });
+    const reply = recall(s, { query: "passwd" }, { retrievalChars: 2048 });
+    assert.ok(reply.includes("seen ../../etc/passwd in logs"));
+    // Only stored content is echoed; nothing else is read from disk
+    assert.ok(!reply.includes("root:"));
+  });
+});

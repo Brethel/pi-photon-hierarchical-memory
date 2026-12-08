@@ -1,0 +1,59 @@
+# Requirements — pi-photon-hierarchical-memory
+
+Traceability: each requirement R# maps to BDD feature(s) in `tests/features/`
+and is covered by unit tests in `tests/unit/` and the integration test in
+`tests/integration/`.
+
+## Functional
+
+- **R1 — Verbatim capture.** Every completed tool result SHALL be appended,
+  verbatim and append-only, to a JSONL sidecar store scoped to the session,
+  before any shrinking is applied. Entries larger than `maxStoreEntryBytes`
+  (default 65536) SHALL be stored truncated with a `truncated: true` flag.
+  (Feature: `capture.feature`)
+
+- **R2 — Verbatim recent window.** Projection SHALL leave the most recent
+  `keepRecentTokens` (default 6000, estimated) of conversation messages byte
+  for byte untouched. (Feature: `recent-window.feature`)
+
+- **R3 — Tool-result digests.** Tool results older than the verbatim budgets
+  SHALL be replaced by a stable digest line containing: the
+  `⟨photon:digest id=…⟩` marker, store id, tool name, input gist, outcome
+  (ok/error), at most `digestMaxTokens` of extracted content, and a recall
+  hint. Digests SHALL be generated only from stored original content — never
+  invented. Identical input SHALL always produce an identical digest
+  (immutability for prefix-cache safety). (Feature: `tool-digests.feature`)
+
+- **R4 — Structure preservation.** Projection SHALL NOT add, remove, reorder,
+  or merge messages. Message count, order, and roles SHALL be unchanged, so
+  assistant tool-call messages are never orphaned from their results. Older
+  user messages SHALL keep their first line verbatim. Older non-user message
+  text SHALL be reduced to digest lines. (Feature: `structure-preservation.feature`)
+
+- **R5 — Recall tool.** A `memory_recall` tool SHALL return the exact stored
+  original for an id, or bounded (default 2048 chars) case-insensitive
+  substring search results over the store, newest first, each with its id and
+  verbatim text. (Feature: `recall.feature`)
+
+- **R6 — Anti-fabrication rules.** When the extension is active, the system
+  prompt SHALL gain rules stating digests are lossy, exact values must be
+  fetched via `memory_recall`, and digests must never be quoted as originals.
+  (Feature: `anti-fabrication.feature`)
+
+- **R7 — Configuration.** Budgets SHALL come from defaults, overridden by
+  `<config-dir>/photon-memory.json`, then `<project>/.pi/photon-memory.json`.
+  Invalid values (non-positive-integer budgets, unknown keys) SHALL be
+  rejected with a clear error and defaults used. (Feature: `config.feature`)
+
+- **R8 — Statistics.** A `/photon-stats` command SHALL report context token
+  estimate, per-zone accounting, store size, and estimated savings, without
+  modifying session state. (Feature: `stats.feature`)
+
+## Security / trust boundaries
+
+- **R9 — Store safety.** The store SHALL live inside the session directory.
+  Recall SHALL return only stored content as plain text (never executed).
+  Search input SHALL be treated as literal text, never as a pattern that can
+  traverse paths or expand. Store writes SHALL be size-capped to bound disk
+  use. Project-local config SHALL only be read when the project is trusted.
+  (Feature: `store-safety.feature`)

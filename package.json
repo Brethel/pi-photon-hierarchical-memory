@@ -1,0 +1,17 @@
+{
+  "name": "pi-photon-hierarchical-memory",
+  "version": "0.1.0",
+  "description": "pi.dev extension: hierarchical memory shrinking for agent context (PHOTON-inspired)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/unit/ tests/acceptance/",
+    "test:acceptance": "node --test tests/acceptance/",
+    "test:unit": "node --test tests/unit/",
+    "test:integration": "node --test tests/integration/"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  }
+}

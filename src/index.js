@@ -1,0 +1,149 @@
+// pi.dev extension entry. Wiring only — logic lives in imported modules.
+// Events used: tool_result (capture, R1), context (projection, R2–R4),
+// before_agent_start (anti-fabrication rules, R6), session_start (config,
+// R7), registerCommand photon-stats (R8), registerTool memory_recall (R5).
+import { existsSync } from "node:fs";
+import { join, basename } from "node:path";
+// typebox ships with pi; absent in bare test environments → plain fallback schema.
+// shortcut: fallback schema skips typebox validation, upgrade by installing typebox.
+let Type = null;
+try {
+  Type = (await import("typebox")).Type;
+} catch {
+  Type = null;
+}
+import { loadConfig, DEFAULT_CONFIG } from "./config.js";
+import { estimateTokens } from "./estimator.js";
+import { createStore } from "./store.js";
+import { recall } from "./recall.js";
+import { projectMessages } from "./project.js";
+import { toView, applyViews } from "./adapter.js";
+import { gistInput } from "./digest.js";
+
+const RULES = [
+  "## photon-memory rules",
+  "Older tool outputs may appear as ⟨photon:digest …⟩ markers. A digest is lossy, not the original.",
+  "To use exact values (paths, diffs, numbers, error text) from a digested result, call memory_recall first.",
+  "Never quote a digest as if you had seen the full original.",
+].join("\n");
+
+export default function photonHierarchicalMemory(pi) {
+  let config = { ...DEFAULT_CONFIG };
+  let store = null;
+  let lastStats = null;
+  let totalSaved = 0;
+
+  function ensureStore(ctx) {
+    if (store) return store;
+    const sessionDir = ctx.sessionManager.getSessionDir();
+    const sessionId = basename(ctx.sessionManager.getSessionFile()).replace(/\.jsonl$/, "");
+    store = createStore({
+      filePath: join(sessionDir, "photon-memory", `${sessionId}.jsonl`),
+      maxEntryBytes: config.maxStoreEntryBytes,
+    });
+    return store;
+  }
+
+  pi.on("session_start", (_event, ctx) => {
+    const projectPath = join(ctx.cwd, ".pi", "photon-memory.json");
+    const { config: loaded, errors } = loadConfig({
+      projectPath: existsSync(projectPath) ? projectPath : undefined,
+      projectTrusted: ctx.isProjectTrusted(),
+    });
+    for (const e of errors) ctx.ui.notify?.(`photon-memory: ${e}`, "error");
+    config = loaded;
+    store = null; // re-resolve per session
+  });
+
+  // R1: capture verbatim, return undefined (no in-context change here).
+  pi.on("tool_result", (event, ctx) => {
+    if (!config.enabled) return undefined;
+    const s = ensureStore(ctx);
+    const text = (event.content ?? [])
+      .filter((p) => p && p.type === "text")
+      .map((p) => p.text)
+      .join("\n");
+    s.append({
+      toolCallId: event.toolCallId,
+      tool: event.toolName,
+      input: event.input,
+      content: text,
+      isError: event.isError,
+    });
+    return undefined;
+  });
+
+  // R2–R4: per-LLM-call projection. Non-destructive; unchanged context
+  // returns undefined so pi keeps its cached prefix.
+  pi.on("context", (event, ctx) => {
+    if (!config.enabled) return undefined;
+    const s = ensureStore(ctx);
+    const { views, piMessages } = toView(event.messages);
+    // project over the view shape (same length/order), then write digests back
+    const { messages: projected, stats } = projectMessages(views, {
+      estimator: estimateTokens,
+      config,
+      lookup: (toolCallId) => (toolCallId ? s.findByToolCallId(toolCallId) : null),
+    });
+    if (!stats.changed) return undefined;
+    applyViews(piMessages, projected);
+    totalSaved += stats.savedTokens;
+    lastStats = { ...stats, storeEntries: s.count() };
+    return { messages: piMessages };
+  });
+
+  // R6: anti-fabrication rules appended once per run.
+  pi.on("before_agent_start", (event) => {
+    if (!config.enabled) return undefined;
+    if (event.systemPrompt.includes(RULES)) return undefined; // idempotent
+    return { systemPrompt: `${event.systemPrompt}\n\n${RULES}` };
+  });
+
+  // R5: recall tool.
+  pi.registerTool({
+    name: "memory_recall",
+    label: "Memory Recall",
+    description:
+      "Fetch verbatim original content of a digested tool result. Use id from a ⟨photon:digest id=…⟩ marker, or query for substring search.",
+    promptSnippet: "Retrieve exact stored tool output by id or substring query",
+    promptGuidelines: [
+      "Use memory_recall when you need exact values from a ⟨photon:digest⟩ marker; never quote the digest as the original.",
+    ],
+    parameters: Type
+      ? Type.Object({
+          id: Type.Optional(Type.String({ description: "Store id from a digest marker" })),
+          query: Type.Optional(Type.String({ description: "Literal substring to search the store" })),
+        })
+      : { type: "object", properties: {} }, // schema enforced in execute() either way
+    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      const s = ensureStore(ctx);
+      const text = recall(s, params, { retrievalChars: config.retrievalChars });
+      return { content: [{ type: "text", text }], details: { store: s.filePath } };
+    },
+  });
+
+  // R8: stats command.
+  pi.registerCommand("photon-stats", {
+    description: "photon-memory context accounting",
+    handler: async (_args, ctx) => {
+      const usage = ctx.getContextUsage();
+      const lines = [
+        "photon-memory stats",
+        `context tokens (last usage): ${usage?.tokens ?? "n/a"}`,
+        lastStats
+          ? [
+              `tokensBefore: ${lastStats.tokensBefore}`,
+              `tokensAfter: ${lastStats.tokensAfter}`,
+              `savedTokens (cumulative): ${totalSaved}`,
+              `digested tool results: ${lastStats.digestedToolResults}`,
+              `digested messages: ${lastStats.digestedMessages}`,
+              `verbatim window starts at message: ${lastStats.verbatimStart}`,
+              `store entries: ${lastStats.storeEntries}`,
+            ].join("\n")
+          : "no projection yet this session",
+      ];
+      ctx.ui.notify?.(lines.join("\n"), "info");
+      return lines.join("\n");
+    },
+  });
+}
