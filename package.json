@@ -4,6 +4,10 @@
   "description": "pi.dev extension: hierarchical memory shrinking for agent context (PHOTON-inspired)",
   "type": "module",
   "private": true,
+  "keywords": ["pi-package"],
+  "pi": {
+    "extensions": ["src/index.js"]
+  },
   "scripts": {
     "test": "node --test tests/unit/ tests/acceptance/",
     "test:acceptance": "node --test tests/acceptance/",
