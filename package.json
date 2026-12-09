@@ -8,11 +8,19 @@
   "pi": {
     "extensions": ["src/index.js"]
   },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "UPDATE_NOTES.md"
+  ],
   "scripts": {
     "test": "node --test tests/unit/ tests/acceptance/",
     "test:acceptance": "node --test tests/acceptance/",
     "test:unit": "node --test tests/unit/",
-    "test:integration": "node --test tests/integration/"
+    "test:integration": "node --test tests/integration/",
+    "build": "npm test && npm pack"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",
