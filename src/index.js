@@ -62,43 +62,55 @@ export default function photonHierarchicalMemory(pi) {
   // R1: capture verbatim, return undefined (no in-context change here).
   // Photon's own memory_recall results are never re-captured (R10, audit F05):
   // they duplicate the original record and would grow the archive per recall.
+  // R13: capture failures fail open — warn once, never crash, tool result
+  // stays in context (and, unrecorded, projection will keep it verbatim).
   pi.on("tool_result", (event, ctx) => {
     if (!config.enabled) return undefined;
     if (event.toolName === "memory_recall") return undefined;
-    const s = ensureStore(ctx);
-    if (!s) return undefined;
-    const text = (event.content ?? [])
-      .filter((p) => p && p.type === "text")
-      .map((p) => p.text)
-      .join("\n");
-    s.append({
-      toolCallId: event.toolCallId,
-      tool: event.toolName,
-      input: event.input,
-      content: text,
-      isError: event.isError,
-    });
+    try {
+      const s = ensureStore(ctx);
+      if (!s) return undefined;
+      const text = (event.content ?? [])
+        .filter((p) => p && p.type === "text")
+        .map((p) => p.text)
+        .join("\n");
+      s.append({
+        toolCallId: event.toolCallId,
+        tool: event.toolName,
+        input: event.input,
+        content: text,
+        isError: event.isError,
+      });
+    } catch (err) {
+      ctx.ui.notify?.(`photon-memory: capture failed, original stays in context: ${err.message}`, "error");
+    }
     return undefined;
   });
 
   // R2–R4: per-LLM-call projection. Non-destructive; unchanged context
   // returns undefined so pi keeps its cached prefix.
+  // R13: projection failures fail open — pi receives the unmodified context.
   pi.on("context", (event, ctx) => {
     if (!config.enabled) return undefined;
-    const s = ensureStore(ctx);
-    if (!s) return undefined;
-    const { views, piMessages } = toView(event.messages);
-    // project over the view shape (same length/order), then write digests back
-    const { messages: projected, stats } = projectMessages(views, {
-      estimator: estimateTokens,
-      config,
-      lookup: (toolCallId) => (toolCallId ? s.findByToolCallId(toolCallId) : null),
-    });
-    if (!stats.changed) return undefined;
-    applyViews(piMessages, projected);
-    totalSaved += stats.savedTokens;
-    lastStats = { ...stats, storeEntries: s.count() };
-    return { messages: piMessages };
+    try {
+      const s = ensureStore(ctx);
+      if (!s) return undefined;
+      const { views, piMessages } = toView(event.messages);
+      // project over the view shape (same length/order), then write digests back
+      const { messages: projected, stats } = projectMessages(views, {
+        estimator: estimateTokens,
+        config,
+        lookup: (toolCallId) => (toolCallId ? s.findByToolCallId(toolCallId) : null),
+      });
+      if (!stats.changed) return undefined;
+      applyViews(piMessages, projected);
+      totalSaved += stats.savedTokens;
+      lastStats = { ...stats, storeEntries: s.count() };
+      return { messages: piMessages };
+    } catch (err) {
+      ctx.ui.notify?.(`photon-memory: projection failed, context left unmodified: ${err.message}`, "error");
+      return undefined;
+    }
   });
 
   // R6: anti-fabrication rules appended once per run.

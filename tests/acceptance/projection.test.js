@@ -127,10 +127,11 @@ describe("tool-digests.feature — R3 tool-result digests", () => {
     assert.equal(first, second);
   });
 
-  it("A tool result with no store entry is digested inline, never invented", () => {
+  it("A tool result with no store entry stays verbatim, never digested (R13)", () => {
+    const original = "some original output here ".repeat(60);
     const messages = [
       msg("user", "old user"),
-      msg("toolResult", "some original output here ".repeat(60), {
+      msg("toolResult", original, {
         toolName: "bash",
         toolCallId: "call-orphan",
         isError: false,
@@ -138,16 +139,15 @@ describe("tool-digests.feature — R3 tool-result digests", () => {
       msg("user", "recent"),
     ];
     const config = { ...DEFAULT_CONFIG, keepRecentTokens: 30, toolContextTokens: 5 };
-    // When projected with a lookup that finds nothing
-    const { messages: out } = projectMessages(messages, {
+    // When projected with a lookup that finds nothing (capture failed/skipped)
+    const { messages: out, stats } = projectMessages(messages, {
       estimator: est,
       config,
       lookup: () => null,
     });
-    // Then digest is derived from the message text itself with a no-store hint
-    assert.ok(out[1].text.startsWith("⟨photon:digest"));
-    assert.ok(out[1].text.includes("some original output here".slice(0, 20)));
-    assert.ok(out[1].text.includes("not in store"));
+    // Then the original stays verbatim — a digest would be unresolvable (F06)
+    assert.equal(out[1].text, original);
+    assert.equal(stats.digestedToolResults, 0);
   });
 });
 

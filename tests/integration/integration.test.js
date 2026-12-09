@@ -172,4 +172,26 @@ describe("integration — full session flow through the extension", () => {
     const recalled = await tool.execute("rc", { query: "x" }, undefined, undefined, ephemeral);
     assert.ok(recalled.content[0].text.includes("ephemeral"));
   });
+
+  it("capture failure fails open with a warning, never crashes (R13)", async () => {
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const tmp = mkdtempSync(join(tmpdir(), "photon-fail-"));
+    // make the session dir unreachable: parent path is a regular file
+    writeFileSync(join(tmp, "blocker"), "not a directory");
+    const broken = createMockContext({ sessionDir: join(tmp, "blocker", "s"), sessionFile: join(tmp, "blocker", "s", "session.jsonl") });
+    await harness.pi.fire("session_start", {}, broken);
+    // capture fails open: no throw, bounded warning, nothing stored
+    const out = await harness.pi.fire(
+      "tool_result",
+      { toolCallId: "t1", toolName: "bash", input: {}, content: [{ type: "text", text: "x" }], isError: false },
+      broken
+    );
+    assert.equal(out, undefined, "handler does not throw");
+    assert.ok(broken.ui.lastNotification.includes("capture failed"), "bounded warning shown");
+    // projection also fails open: context returned unmodified
+    const ctx2 = await harness.pi.fire("context", { messages: [toolResultMsg("x".repeat(100), "t1"), userMsg("recent")] }, broken);
+    assert.equal(ctx2, undefined, "unmodified context on projection failure");
+    assert.ok(broken.ui.lastNotification.includes("projection failed"), "projection warning shown");
+  });
 });

@@ -38,7 +38,10 @@ export function projectMessages(messages, { estimator = estimateTokens, config, 
   }
 
   // Older tool results (newest-first within digest zone) share a verbatim
-  // budget of toolContextTokens; beyond it they are digested.
+  // budget of toolContextTokens; beyond it they are digested. A result whose
+  // original is NOT in the store is never digested (R13, audit F06/C06): a
+  // digest would be unresolvable, destroying later access to the evidence.
+  // Fail-safe beats token savings.
   let toolBudget = config.toolContextTokens;
   for (let i = zones.verbatimStart - 1; i >= 0; i--) {
     const m = out[i];
@@ -49,15 +52,15 @@ export function projectMessages(messages, { estimator = estimateTokens, config, 
       continue;
     }
     const entry = lookup ? lookup(m.toolCallId) : null;
+    if (!entry) continue; // keep verbatim: original unrecoverable if digested
     m.text = digestToolResult({
-      id: entry ? entry.id : null,
+      id: entry.id,
       tool: m.toolName ?? "tool",
-      inputGist: entry ? gistInput(entry.input) : "(input not recorded)",
+      inputGist: gistInput(entry.input),
       outcome: m.isError ? "error" : "ok",
-      body: entry ? entry.content : m.text,
+      body: entry.content,
       maxTokens: config.digestMaxTokens,
       estimator,
-      inStore: Boolean(entry),
     });
     stats.digestedToolResults++;
     stats.changed = true;

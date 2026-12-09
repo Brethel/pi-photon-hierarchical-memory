@@ -59,8 +59,9 @@ export function gistInput(input) {
   return s.length > 80 ? s.slice(0, 80) + "…" : s;
 }
 
-// opts: { id, tool, inputGist, outcome, body, maxTokens, estimator, inStore }
-// id === null → no store entry exists (inline digest, R3 "never invented").
+// opts: { id, tool, inputGist, outcome, body, maxTokens, estimator }
+// id is always a resolvable store id: projection never digests uncaptured
+// originals (R13), so an unresolvable digest cannot be emitted.
 export function digestToolResult({
   id,
   tool,
@@ -69,15 +70,11 @@ export function digestToolResult({
   body,
   maxTokens,
   estimator = estimateTokens,
-  inStore = true,
 }) {
-  const marker = id ? `⟨photon:digest id=${id}⟩` : "⟨photon:digest⟩";
+  const marker = `⟨photon:digest id=${id}⟩`;
   const header = `${marker} ${tool}: ${inputGist} — ${outcome}`;
   const bodyLines = extractBody(body, { maxTokens, estimator });
-  const storeNote =
-    id && inStore
-      ? `Full original: memory_recall({id:"${id}"}) — digest is lossy, do not quote as the original.`
-      : "Original not in store — digest is lossy, do not quote as the original.";
+  const storeNote = `Full original: memory_recall({id:"${id}"}) — digest is lossy, do not quote as the original.`;
   return [header, ...bodyLines.map((l) => `  ${l}`), storeNote].join("\n");
 }
 

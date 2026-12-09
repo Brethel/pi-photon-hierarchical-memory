@@ -15,7 +15,8 @@ export function createStore({ filePath, maxEntryBytes = DEFAULT_MAX_ENTRY_BYTES 
   if (!filePath || typeof filePath !== "string") {
     throw new Error("createStore: filePath is required");
   }
-  mkdirSync(dirname(filePath), { recursive: true });
+  // R13: restrictive permissions where the platform honors them.
+  mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 });
 
   // Parsed-line cache keyed by (mtime, size). This process is the only
   // writer (append updates the signature), but external edits to the file
@@ -81,7 +82,8 @@ export function createStore({ filePath, maxEntryBytes = DEFAULT_MAX_ENTRY_BYTES 
         isError: Boolean(isError),
         truncated,
       };
-      appendFileSync(filePath, JSON.stringify(record) + "\n", "utf8");
+      // mode applies at file creation; 0o600 & ~umask stays owner-only
+      appendFileSync(filePath, JSON.stringify(record) + "\n", { encoding: "utf8", mode: 0o600 });
       return record;
     },
 

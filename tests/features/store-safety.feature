@@ -15,3 +15,27 @@ Feature: Store safety (R9)
     Given a project config file exists and the project is not trusted
     When the config is loaded
     Then no project-local config content appears in the effective config
+
+  Scenario: Uncaptured tool result is never digested (R13)
+    Given a tool result whose original is not in the store
+    When the context is projected
+    Then the result stays verbatim in the projected context
+    And no digest replaces it
+
+  Scenario: Capture failure fails open with a warning (R13)
+    Given capture cannot write (e.g. disk full or bad path)
+    When a tool result completes
+    Then the extension does not crash
+    And a bounded warning is shown
+    And the tool result is unchanged in context
+
+  Scenario: Projection failure fails open (R13)
+    Given projection raises an unexpected error
+    When the context event fires
+    Then pi receives the unmodified context
+    And a bounded warning is shown
+
+  Scenario: Store files have restrictive permissions (R13)
+    Given the store is initialized on a POSIX filesystem
+    Then the store directory is owner-only (0o700)
+    And the store file is owner-only (0o600)

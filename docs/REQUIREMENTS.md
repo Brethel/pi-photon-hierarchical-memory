@@ -42,6 +42,15 @@ and is covered by unit tests in `tests/unit/` and the integration test in
   Concatenated pages SHALL reproduce the stored original exactly; page
   boundaries SHALL never split a surrogate pair. (Feature: `recall.feature`)
 
+- **R13 — Fail-safe projection (C06).** A tool result whose original is not
+  in the store (capture failed, capture skipped, or sidecar missing) SHALL
+  NOT be replaced by a digest; it stays verbatim in the projected context.
+  Capture and projection failures SHALL fail open with a bounded warning:
+  context is left unmodified, nothing crashes, no evidence is destroyed.
+  Store files SHALL be created with restrictive permissions (owner-only
+  where the platform supports it). (Features: `store-safety.feature`,
+  `structure-preservation.feature`)
+
 - **R6 — Anti-fabrication rules.** When the extension is active, the system
   prompt SHALL gain rules stating digests are lossy, exact values must be
   fetched via `memory_recall`, and digests must never be quoted as originals.

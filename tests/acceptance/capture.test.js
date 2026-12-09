@@ -1,6 +1,7 @@
 // BDD acceptance tests for capture.feature (R1).
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { createStore } from "../../src/store.js";
 import { makeSessionDir } from "../helpers/mock-pi.js";
 
@@ -91,5 +92,21 @@ describe("capture.feature — R10 no recursive capture", () => {
     const { join } = await import("node:path");
     const storeFile = join(harness.sessionDir, "photon-memory", "session.jsonl");
     assert.equal(readFileSync(storeFile, "utf8").trim().split("\n").length, 1);
+  });
+});
+
+// R13: restrictive permissions on store files (POSIX only).
+describe("capture.feature — R13 restrictive permissions", () => {
+  it("store file and directory are owner-only", { skip: process.platform === "win32" }, async () => {
+    const { statSync, mkdirSync, writeFileSync } = await import("node:fs");
+    const dir = makeSessionDir();
+    // pre-existing dir with wide permissions must not be tightened silently? It is:
+    // createStore mkdirs recursively; existing dir keeps its mode, so create our own.
+    const s = createStore({ filePath: join(dir, "pm", "s.jsonl") });
+    s.append({ toolCallId: "a", tool: "bash", input: {}, content: "one" });
+    const dirMode = statSync(join(dir, "pm")).mode & 0o777;
+    const fileMode = statSync(join(dir, "pm", "s.jsonl")).mode & 0o777;
+    assert.equal(dirMode, 0o700);
+    assert.equal(fileMode, 0o600);
   });
 });

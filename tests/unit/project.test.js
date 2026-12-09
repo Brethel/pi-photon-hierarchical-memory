@@ -67,7 +67,9 @@ describe("projectMessages — walker rules", () => {
       msg("user", "recent"),
     ];
     const config = { ...cfg, keepRecentTokens: 5, toolContextTokens: 60 }; // 60 < 80 total
-    const { messages: out } = projectMessages(messages, { estimator: est, config, lookup: () => null });
+    // both results ARE in the store: only they may be digested (R13)
+    const lookup = (id) => ({ id: "s-" + id, tool: "bash", input: {}, content: messages.find((m) => m.toolCallId === id).text });
+    const { messages: out } = projectMessages(messages, { estimator: est, config, lookup });
     assert.equal(out[1].text, "b".repeat(160)); // newest result kept
     assert.ok(out[0].text.startsWith("⟨photon:digest")); // older result digested
   });
