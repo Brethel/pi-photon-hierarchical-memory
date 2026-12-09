@@ -18,3 +18,10 @@ Feature: Statistics (R8)
     Then it reports the protected token weight separately
     And when maxProjectedTokens is exceeded it reports OVERFLOW
     And it never claims an unconditional hard cap
+
+  Scenario: Machine-readable stats via json argument (E01)
+    Given a session with captures, projections, and recalls
+    When photon-stats runs with "json"
+    Then the output is valid JSON
+    And it includes counters for captures, recalls, and archive bytes
+    And no raw tool content appears in the output

@@ -32,6 +32,21 @@ export default function photonHierarchicalMemory(pi) {
   let store = null;
   let lastStats = null;
   let totalSaved = 0;
+  // E01: lifecycle counters, reset per session. No raw tool content is kept.
+  let counters = freshCounters();
+
+  function freshCounters() {
+    return {
+      captures: 0,
+      captureFailures: 0,
+      truncatedCaptures: 0,
+      projections: 0,
+      projectionFailures: 0,
+      recallCalls: 0,
+      recallMisses: 0,
+      recallBytes: 0,
+    };
+  }
 
   // Returns the store, or null for ephemeral sessions (no session file on
   // disk → nothing to key capture on; audit F17).
@@ -57,6 +72,7 @@ export default function photonHierarchicalMemory(pi) {
     for (const e of errors) ctx.ui.notify?.(`photon-memory: ${e}`, "error");
     config = loaded;
     store = null; // re-resolve per session
+    counters = freshCounters();
   });
 
   // R1: capture verbatim, return undefined (no in-context change here).
@@ -74,7 +90,7 @@ export default function photonHierarchicalMemory(pi) {
         .filter((p) => p && p.type === "text")
         .map((p) => p.text)
         .join("\n");
-      s.append({
+      const record = s.append({
         toolCallId: event.toolCallId,
         tool: event.toolName,
         input: event.input,
@@ -83,7 +99,10 @@ export default function photonHierarchicalMemory(pi) {
         // R14: branch tip at capture time, for active-ancestry search filtering
         leafId: ctx.sessionManager.getLeafId?.() ?? null,
       });
+      counters.captures++;
+      if (record.truncated) counters.truncatedCaptures++;
     } catch (err) {
+      counters.captureFailures++;
       ctx.ui.notify?.(`photon-memory: capture failed, original stays in context: ${err.message}`, "error");
     }
     return undefined;
@@ -107,9 +126,11 @@ export default function photonHierarchicalMemory(pi) {
       if (!stats.changed) return undefined;
       applyViews(piMessages, projected);
       totalSaved += stats.savedTokens;
+      counters.projections++;
       lastStats = { ...stats, storeEntries: s.count() };
       return { messages: piMessages };
     } catch (err) {
+      counters.projectionFailures++;
       ctx.ui.notify?.(`photon-memory: projection failed, context left unmodified: ${err.message}`, "error");
       return undefined;
     }
@@ -155,16 +176,42 @@ export default function photonHierarchicalMemory(pi) {
         ancestry = undefined; // no traversal available → unfiltered (legacy)
       }
       const { text, meta } = recall(s, params, { retrievalChars: config.retrievalChars, ancestry });
+      counters.recallCalls++;
+      if (!meta.found) counters.recallMisses++;
+      counters.recallBytes += text.length;
       // meta carries the C02 completeness contract (captureComplete, retrievalComplete, pagination)
       return { content: [{ type: "text", text }], details: { ...meta, store: s.filePath } };
     },
   });
 
-  // R8: stats command.
+  // R8 + E01: stats command, text or machine-readable (`/photon-stats json`).
   pi.registerCommand("photon-stats", {
-    description: "photon-memory context accounting",
-    handler: async (_args, ctx) => {
+    description: "photon-memory context accounting (pass 'json' for machine-readable output)",
+    handler: async (args, ctx) => {
       const usage = ctx.getContextUsage();
+      let archiveBytes = null;
+      try {
+        archiveBytes = store ? (await import("node:fs")).statSync(store.filePath).size : null;
+      } catch {
+        archiveBytes = null; // store not created yet
+      }
+      const report = {
+        contextTokensLastUsage: usage?.tokens ?? null,
+        lastProjection: lastStats,
+        savedTokensCumulative: totalSaved,
+        counters,
+        archiveBytes,
+        budgets: {
+          keepRecentTokens: config.keepRecentTokens,
+          toolContextTokens: config.toolContextTokens,
+          maxProjectedTokens: config.maxProjectedTokens,
+        },
+      };
+      if ((args ?? "").trim().toLowerCase() === "json") {
+        const json = JSON.stringify(report, null, 2);
+        ctx.ui.notify?.("photon-memory stats (json)", "info");
+        return json;
+      }
       const lines = [
         "photon-memory stats",
         `context tokens (last usage): ${usage?.tokens ?? "n/a"}`,
@@ -183,6 +230,9 @@ export default function photonHierarchicalMemory(pi) {
               ...(lastStats.overflow
                 ? [`OVERFLOW: projected context exceeds maxProjectedTokens (${config.maxProjectedTokens}) — protected content kept verbatim; no silent weakening`]
                 : []),
+              `captures: ${counters.captures} (${counters.truncatedCaptures} truncated, ${counters.captureFailures} failed)`,
+              `recalls: ${counters.recallCalls} calls (${counters.recallMisses} miss), ${counters.recallBytes} chars returned`,
+              `archive bytes: ${archiveBytes ?? "n/a"}`,
             ].join("\n")
           : "no projection yet this session",
       ];

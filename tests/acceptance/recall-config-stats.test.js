@@ -163,3 +163,42 @@ describe("recall.feature — R14 active-ancestry search", () => {
     assert.ok(byId.text.includes("contradictory result side"));
   });
 });
+
+// E01: machine-readable stats with lifecycle counters.
+describe("stats.feature — E01 json accounting", () => {
+  it("json mode reports counters without raw tool content", async () => {
+    const { createMockPi, createMockContext } = await import("../helpers/mock-pi.js");
+    const photonHierarchicalMemory = (await import("../../src/index.js")).default;
+    const harness = createMockPi();
+    photonHierarchicalMemory(harness.pi);
+    const { mkdirSync, writeFileSync } = await import("node:fs");
+    mkdirSync(join(harness.sessionDir, ".pi"), { recursive: true });
+    writeFileSync(join(harness.sessionDir, ".pi", "photon-memory.json"), JSON.stringify({ keepRecentTokens: 10, toolContextTokens: 10 }));
+    const ctx = createMockContext({ sessionDir: harness.sessionDir, sessionFile: harness.sessionFile });
+    await harness.pi.fire("session_start", {}, ctx);
+    await harness.pi.fire(
+      "tool_result",
+      { toolCallId: "t1", toolName: "bash", input: {}, content: [{ type: "text", text: "SECRET-ISH OUTPUT " + "x".repeat(600) }], isError: false },
+      ctx
+    );
+    const tool = harness.pi.getTool("memory_recall");
+    await tool.execute("rc", { query: "nonexistent-query" }, undefined, undefined, ctx);
+    await harness.pi.fire("context", { messages: [
+      { role: "user", content: [{ type: "text", text: "old" }] },
+      { role: "assistant", content: [{ type: "text", text: "y".repeat(600) }] },
+      { role: "toolResult", toolCallId: "t1", toolName: "bash", isError: false, content: [{ type: "text", text: "x".repeat(600) }] },
+      { role: "user", content: [{ type: "text", text: "recent" }] },
+    ] }, ctx);
+    const json = await harness.pi.runCommand("photon-stats", "json", ctx);
+    const report = JSON.parse(json);
+    assert.equal(report.counters.captures, 1);
+    assert.equal(report.counters.recallCalls, 1);
+    assert.equal(report.counters.recallMisses, 1);
+    assert.ok(report.counters.projections >= 1);
+    assert.equal(typeof report.archiveBytes, "number");
+    assert.ok(report.savedTokensCumulative > 0);
+    // no raw tool content in the report
+    assert.ok(!json.includes("SECRET-ISH OUTPUT"));
+    assert.ok(!json.includes("x".repeat(50)));
+  });
+});
