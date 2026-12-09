@@ -9,6 +9,9 @@
   per recall).
 - R11: user messages are now always kept verbatim in projection (binding
   instructions can no longer be lost to digesting; audit F01/C01).
+- R12: memory_recall reports honest completeness (captureComplete,
+  retrievalComplete) and paginates oversized originals with offset/limit;
+  recall-by-id is bounded (audit F02/F18).
 
 ## 0.1.0
 

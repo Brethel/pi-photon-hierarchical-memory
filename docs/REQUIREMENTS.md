@@ -35,6 +35,13 @@ and is covered by unit tests in `tests/unit/` and the integration test in
   substring search results over the store, newest first, each with its id and
   verbatim text. (Feature: `recall.feature`)
 
+- **R12 — Honest recall completeness (C02).** Recall SHALL distinguish
+  capture completeness from retrieval completeness: a result truncated at
+  capture time SHALL be labeled capture-incomplete, and a reply capped by the
+  retrieval budget SHALL be labeled capped and expose the next offset.
+  Concatenated pages SHALL reproduce the stored original exactly; page
+  boundaries SHALL never split a surrogate pair. (Feature: `recall.feature`)
+
 - **R6 — Anti-fabrication rules.** When the extension is active, the system
   prompt SHALL gain rules stating digests are lossy, exact values must be
   fetched via `memory_recall`, and digests must never be quoted as originals.

@@ -27,9 +27,9 @@ describe("recall.feature — R5", () => {
     // When memory_recall is called with that id
     const reply = recall(s, { id: entry.id }, { retrievalChars: 2048 });
     // Then the reply contains exactly the original text
-    assert.ok(reply.includes("line one\nexit code 3"));
+    assert.ok(reply.text.includes("line one\nexit code 3"));
     // And states it is the exact original
-    assert.ok(reply.toLowerCase().includes("exact original"));
+    assert.ok(reply.text.toLowerCase().includes("exact original"));
   });
 
   it("Recall by query returns bounded verbatim matches, newest first", () => {
@@ -42,15 +42,15 @@ describe("recall.feature — R5", () => {
     // When memory_recall is called with query "exit code"
     const reply = recall(s, { query: "exit code" }, { retrievalChars: 2048 });
     // Then every matching entry id in newest-first order, no non-matching
-    const idx = (e) => reply.indexOf(e.id);
+    const idx = (e) => reply.text.indexOf(e.id);
     assert.ok(idx(m4) >= 0 && idx(m3) >= 0 && idx(m1) >= 0);
     assert.ok(idx(m4) < idx(m3) && idx(m3) < idx(m1));
-    assert.ok(!reply.includes("nothing here"));
+    assert.ok(!reply.text.includes("nothing here"));
     // And matches are verbatim capped at the retrieval budget
     const big = s.append({ toolCallId: "e", tool: "read", input: {}, content: "exit code 5 " + "x".repeat(5000) });
     const capped = recall(s, { query: "exit code" }, { retrievalChars: 300 });
-    assert.ok(capped.includes(big.id));
-    assert.ok(capped.length < 5000);
+    assert.ok(capped.text.includes(big.id));
+    assert.ok(capped.text.length < 5000);
   });
 
   it("Recall with unknown id reports the miss without guessing", () => {
@@ -59,8 +59,8 @@ describe("recall.feature — R5", () => {
     // When called
     const reply = recall(s, { id: "zzzzzz" }, { retrievalChars: 2048 });
     // Then miss is reported, no content listed
-    assert.ok(reply.includes("not in store") || reply.toLowerCase().includes("not found"));
-    assert.equal(reply.includes("exact original"), false);
+    assert.ok(reply.text.includes("not in store") || reply.text.toLowerCase().includes("not found"));
+    assert.equal(reply.text.includes("exact original"), false);
   });
 });
 
@@ -114,8 +114,34 @@ describe("store-safety.feature — R9", () => {
     const s = createStore({ filePath: `${makeSessionDir()}/store.jsonl` });
     s.append({ toolCallId: "a", tool: "bash", input: {}, content: "seen ../../etc/passwd in logs" });
     const reply = recall(s, { query: "passwd" }, { retrievalChars: 2048 });
-    assert.ok(reply.includes("seen ../../etc/passwd in logs"));
+    assert.ok(reply.text.includes("seen ../../etc/passwd in logs"));
     // Only stored content is echoed; nothing else is read from disk
-    assert.ok(!reply.includes("root:"));
+    assert.ok(!reply.text.includes("root:"));
+  });
+});
+
+// C02/F02+F18: honest completeness labels and bounded pagination.
+describe("recall.feature — R12 completeness and pagination", () => {
+  it("Truncated capture is labeled in reply and meta", () => {
+    const s = createStore({ filePath: `${makeSessionDir()}/store.jsonl`, maxEntryBytes: 40 });
+    const entry = s.append({ toolCallId: "c1", tool: "bash", input: {}, content: "x".repeat(400) });
+    const reply = recall(s, { id: entry.id }, { retrievalChars: 2048 });
+    assert.equal(reply.meta.captureComplete, false);
+    assert.ok(reply.text.includes("capture incomplete"));
+  });
+
+  it("Oversized original is paginated and pages reassemble exactly", () => {
+    const s = createStore({ filePath: `${makeSessionDir()}/store.jsonl` });
+    const content = "head\n" + "t".repeat(10000) + "\ntail";
+    const entry = s.append({ toolCallId: "c1", tool: "bash", input: {}, content });
+    let offset = 0;
+    let assembled = "";
+    do {
+      const r = recall(s, { id: entry.id, offset, limit: 500 }, { retrievalChars: 2048 });
+      assert.equal(r.meta.captureComplete, true);
+      assembled += r.text.split("\n").slice(1, -1).join("\n");
+      offset = r.meta.nextOffset;
+    } while (offset !== null);
+    assert.equal(assembled, content);
   });
 });

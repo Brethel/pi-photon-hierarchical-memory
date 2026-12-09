@@ -113,7 +113,7 @@ export default function photonHierarchicalMemory(pi) {
     name: "memory_recall",
     label: "Memory Recall",
     description:
-      "Fetch verbatim original content of a digested tool result. Use id from a ⟨photon:digest id=…⟩ marker, or query for substring search.",
+      "Fetch verbatim original content of a digested tool result. Use id from a ⟨photon:digest id=…⟩ marker, or query for substring search. Large results are paginated: follow nextOffset from the reply footer.",
     promptSnippet: "Retrieve exact stored tool output by id or substring query",
     promptGuidelines: [
       "Use memory_recall when you need exact values from a ⟨photon:digest⟩ marker; never quote the digest as the original.",
@@ -122,13 +122,16 @@ export default function photonHierarchicalMemory(pi) {
       ? Type.Object({
           id: Type.Optional(Type.String({ description: "Store id from a digest marker" })),
           query: Type.Optional(Type.String({ description: "Literal substring to search the store" })),
+          offset: Type.Optional(Type.Integer({ description: "Start position for id recall (pagination)" })),
+          limit: Type.Optional(Type.Integer({ description: "Max chars to return per page" })),
         })
       : { type: "object", properties: {} }, // schema enforced in execute() either way
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const s = ensureStore(ctx);
       if (!s) return { content: [{ type: "text", text: "photon-memory: ephemeral session — nothing captured." }] };
-      const text = recall(s, params, { retrievalChars: config.retrievalChars });
-      return { content: [{ type: "text", text }], details: { store: s.filePath } };
+      const { text, meta } = recall(s, params, { retrievalChars: config.retrievalChars });
+      // meta carries the C02 completeness contract (captureComplete, retrievalComplete, pagination)
+      return { content: [{ type: "text", text }], details: { ...meta, store: s.filePath } };
     },
   });
 

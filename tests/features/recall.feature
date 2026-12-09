@@ -17,3 +17,16 @@ Feature: Recall tool (R5)
     Given a store without id "zzzzzz"
     When memory_recall is called with {"id":"zzzzzz"}
     Then the reply says the id is not in the store and lists no content
+
+  Scenario: Truncated capture is labeled, never passed off as complete (R12)
+    Given a store entry whose content was truncated at capture time
+    When memory_recall is called with {"id":"<that entry>"}
+    Then the reply states capture is incomplete
+    And the reply meta reports captureComplete false
+
+  Scenario: Oversized original is paginated, not dumped (R12)
+    Given a store entry with content far larger than the retrieval budget
+    When memory_recall is called with {"id":"<that entry>"}
+    Then the reply holds at most one page
+    And the reply names the next offset to fetch
+    And concatenating all pages reproduces the stored original exactly
