@@ -60,8 +60,11 @@ export default function photonHierarchicalMemory(pi) {
   });
 
   // R1: capture verbatim, return undefined (no in-context change here).
+  // Photon's own memory_recall results are never re-captured (R10, audit F05):
+  // they duplicate the original record and would grow the archive per recall.
   pi.on("tool_result", (event, ctx) => {
     if (!config.enabled) return undefined;
+    if (event.toolName === "memory_recall") return undefined;
     const s = ensureStore(ctx);
     if (!s) return undefined;
     const text = (event.content ?? [])

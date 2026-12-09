@@ -49,6 +49,10 @@ and is covered by unit tests in `tests/unit/` and the integration test in
   estimate, per-zone accounting, store size, and estimated savings, without
   modifying session state. (Feature: `stats.feature`)
 
+- **R10 — No recursive capture.** Photon SHALL NOT capture the results of its
+  own `memory_recall` tool into the store; they are derived views of existing
+  records, not new evidence. (Feature: `capture.feature`)
+
 ## Security / trust boundaries
 
 - **R9 — Store safety.** The store SHALL live inside the session directory.

@@ -19,3 +19,8 @@ Feature: Verbatim capture (R1)
     Given the store already contains 2 entries
     When another tool result completes
     Then the store contains exactly 3 entries and the first 2 are unchanged
+
+  Scenario: Photon's own recall results are not re-captured (R10)
+    Given an extension session with a store containing one captured entry
+    When the "memory_recall" tool completes with a result echoing the original
+    Then the store still contains exactly 1 entry

@@ -64,3 +64,32 @@ describe("capture.feature — R1 verbatim capture", () => {
     assert.equal(store.findById(second.id).content, "two");
   });
 });
+
+// R10: no recursive capture of photon's own recall output (audit F05).
+describe("capture.feature — R10 no recursive capture", () => {
+  it("memory_recall results are not appended to the store", async () => {
+    // Given a wired extension with one captured entry
+    const { createMockPi, createMockContext } = await import("../helpers/mock-pi.js");
+    const photonHierarchicalMemory = (await import("../../src/index.js")).default;
+    const harness = createMockPi();
+    photonHierarchicalMemory(harness.pi);
+    const ctx = createMockContext({ sessionDir: harness.sessionDir, sessionFile: harness.sessionFile });
+    await harness.pi.fire("session_start", {}, ctx);
+    await harness.pi.fire(
+      "tool_result",
+      { toolCallId: "t1", toolName: "bash", input: { command: "ls" }, content: [{ type: "text", text: "original output" }], isError: false },
+      ctx
+    );
+    // When the recall tool completes and emits its result event
+    await harness.pi.fire(
+      "tool_result",
+      { toolCallId: "t2", toolName: "memory_recall", input: { id: "abc123" }, content: [{ type: "text", text: "photon-memory: exact original ... original output" }], isError: false },
+      ctx
+    );
+    // Then the store still holds only the original capture
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const storeFile = join(harness.sessionDir, "photon-memory", "session.jsonl");
+    assert.equal(readFileSync(storeFile, "utf8").trim().split("\n").length, 1);
+  });
+});
