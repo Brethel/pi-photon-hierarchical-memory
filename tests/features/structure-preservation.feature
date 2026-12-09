@@ -18,3 +18,16 @@ Feature: Structure preservation (R4)
     When the context is projected
     Then the assistant message still exists before its tool result
     And its tool result is still present (digested, not deleted)
+
+  Scenario: Parallel tool calls keep their pairing (C03)
+    Given an old assistant message with two tool calls
+    And two tool results for those calls
+    When the context is projected
+    Then both results still exist after the assistant message
+    And each result keeps its toolCallId
+
+  Scenario: Non-text content is never rewritten (C03)
+    Given an old tool result with text and image parts
+    When the context is projected
+    Then the image part is byte-identical
+    And the text part either stays verbatim or is digested lossily

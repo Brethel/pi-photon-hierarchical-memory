@@ -3,6 +3,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { projectMessages } from "../../src/project.js";
+import { toView, applyViews } from "../../src/adapter.js";
 import { DEFAULT_CONFIG } from "../../src/config.js";
 import { createStore } from "../../src/store.js";
 import { makeSessionDir } from "../helpers/mock-pi.js";
@@ -216,5 +217,66 @@ describe("structure-preservation.feature — R4", () => {
     assert.ok(out[0].hasToolCall);
     assert.equal(out[1].role, "toolResult");
     assert.ok(out[1].text.length > 0);
+  });
+});
+
+// C03/F03: provider message integrity under projection (full pipeline).
+describe("provider message integrity (C03)", () => {
+  const config = { ...DEFAULT_CONFIG, keepRecentTokens: 30, toolContextTokens: 5 };
+
+  function project(messages, lookup = () => null) {
+    const { views, piMessages } = toView(messages);
+    const { messages: projected } = projectMessages(views, { estimator: est, config, lookup });
+    applyViews(piMessages, projected);
+    return piMessages;
+  }
+
+  it("Parallel tool calls keep their pairing and order", () => {
+    const messages = [
+      msg("assistant", "running two checks", { hasToolCall: true, toolCallIds: ["t1", "t2"] }),
+      msg("toolResult", "r1 ".repeat(100), { toolName: "bash", toolCallId: "t1", isError: false }),
+      msg("toolResult", "r2 ".repeat(100), { toolName: "bash", toolCallId: "t2", isError: false }),
+      msg("user", "recent"),
+    ];
+    const lookup = (id) => ({ id: "s-" + id, tool: "bash", input: {}, content: "stored" });
+    const { messages: out } = projectMessages(messages, { estimator: est, config, lookup });
+    // skeleton preserved
+    assert.deepEqual(out.map((m) => m.role), messages.map((m) => m.role));
+    assert.deepEqual(out.map((m) => m.toolCallId ?? null), messages.map((m) => m.toolCallId ?? null));
+    // both results digested (in store) but still present, ids intact
+    assert.ok(out[1].text.includes("id=s-t1"));
+    assert.ok(out[2].text.includes("id=s-t2"));
+    // assistant still before both results
+    assert.equal(out[0].role, "assistant");
+  });
+
+  it("Non-text content parts are never rewritten", () => {
+    const image = { type: "image", data: "IMGDATA", mimeType: "image/png" };
+    const messages = [
+      msg("toolResult", "text output ".repeat(100), { toolName: "read", toolCallId: "t1", isError: false }),
+      msg("user", "recent"),
+    ];
+    messages[0].content = [
+      { type: "text", text: "text output ".repeat(100) },
+      image,
+    ];
+    const lookup = (id) => ({ id: "s-t1", tool: "read", input: {}, content: "stored" });
+    const out = project(messages, lookup);
+    // image part untouched (byte-identical reference)
+    assert.equal(out[0].content[1], image);
+    // text part replaced by digest (in store → digestible)
+    assert.ok(out[0].content[0].text.startsWith("⟨photon:digest"));
+  });
+
+  it("Mixed text parts of one message are merged into the digest, not dropped", () => {
+    const messages = [
+      msg("assistant", "part one", { content: [{ type: "text", text: "part one" }, { type: "text", text: "part two with detail" }] }),
+      msg("user", "recent"),
+    ];
+    const out = project(messages);
+    const digest = out[0].content[0].text;
+    assert.ok(digest.includes("part one"));
+    assert.ok(digest.includes("part two with detail"));
+    assert.equal(out[0].content[1].text, "");
   });
 });
