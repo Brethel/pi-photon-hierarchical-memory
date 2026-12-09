@@ -83,6 +83,8 @@ export function projectMessages(messages, { estimator = estimateTokens, config, 
   for (let i = 0; i < zones.verbatimStart; i++) {
     const m = out[i];
     if (m.role === "toolResult" || m.role === "user") continue;
+    // already an L2 manifest — never re-digest (idempotent projection, R16)
+    if (typeof m.text === "string" && m.text.startsWith("⟨photon:manifest")) continue;
     m.text = digestAssistantMessage(m.text, { maxTokens: config.digestMaxTokens, estimator });
     stats.digestedMessages++;
     stats.changed = true;

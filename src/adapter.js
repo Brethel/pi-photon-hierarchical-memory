@@ -20,7 +20,13 @@ export function toView(piMessages) {
 }
 
 export function applyViews(piMessages, views) {
-  for (let i = 0; i < piMessages.length; i++) {
+  applyViewsKept(piMessages, views, views.map((_, i) => i));
+}
+
+// Write projected view text back into the original message objects, only for
+// the views that survive L2 collapse (keptIndices are original positions).
+export function applyViewsKept(piMessages, views, keptIndices) {
+  for (const i of keptIndices) {
     const m = piMessages[i];
     const view = views[i];
     if (!view) continue;

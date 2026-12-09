@@ -17,7 +17,8 @@ import { estimateTokens } from "./estimator.js";
 import { createStore } from "./store.js";
 import { recall } from "./recall.js";
 import { projectMessages } from "./project.js";
-import { toView, applyViews } from "./adapter.js";
+import { toView, applyViewsKept } from "./adapter.js";
+import { l2Collapse } from "./l2.js";
 import { gistInput } from "./digest.js";
 
 const RULES = [
@@ -125,12 +126,21 @@ export default function photonHierarchicalMemory(pi) {
         config,
         lookup: (toolCallId) => (toolCallId ? s.findByToolCallId(toolCallId) : null),
       });
-      if (!stats.changed) return undefined;
-      applyViews(piMessages, projected);
+      // R16/E05: collapse old digests into bounded manifests (may drop messages)
+      const l2 = config.l2 ? l2Collapse(projected, config) : null;
+      const keptIndices = l2 ? l2.keptIndices : projected.map((_, i) => i);
+      if (!stats.changed && !(l2 && l2.l2Changed)) return undefined;
+      applyViewsKept(piMessages, projected, keptIndices);
       totalSaved += stats.savedTokens;
       counters.projections++;
-      lastStats = { ...stats, storeEntries: s.count() };
-      return { messages: piMessages };
+      lastStats = {
+        ...stats,
+        storeEntries: s.count(),
+        l2Manifests: l2 ? l2.manifests : 0,
+        l2Collapsed: l2 ? l2.collapsed : 0,
+        projectedMessages: keptIndices.length,
+      };
+      return { messages: keptIndices.map((i) => piMessages[i]) };
     } catch (err) {
       counters.projectionFailures++;
       ctx.ui.notify?.(`photon-memory: projection failed, context left unmodified: ${err.message}`, "error");

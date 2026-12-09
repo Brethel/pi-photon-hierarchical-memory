@@ -66,29 +66,28 @@ describe("integration — full session flow through the extension", () => {
     const contextEvent = await harness.pi.fire("context", { messages }, ctx);
     assert.ok(contextEvent && contextEvent.messages, "projection returned a new message list");
     const out = contextEvent.messages;
-    assert.equal(out.length, messages.length, "R4: length unchanged");
-    assert.deepEqual(out.map((m) => m.role), messages.map((m) => m.role), "R4: roles unchanged");
-    assert.equal(out[5].content[0].text, "gamma recent", "R2: newest verbatim");
-    assert.ok(out[3].content[0].text.startsWith("⟨photon:digest"), "R3: old tool result digested");
-    assert.ok(out[3].content[0].text.includes("memory_recall"), "R3: recall hint present");
-    assert.ok(out[1].content[0].text.includes("⟨photon:digest"), "R4: old assistant digested");
-    assert.ok(out[1].toolCallIds, "R4: tool-call metadata survives");
-    assert.equal(out[0].content[0].text.startsWith("old user message"), true, "R4: user first line kept");
+    // R16/E05: old digested exchanges collapse into one L2 manifest; the
+    // verbatim tail (recent user + gamma result) survives untouched.
+    assert.equal(out.length, 4, "L2: digested span collapsed");
+    assert.equal(out[3].content[0].text, "gamma recent", "R2: newest verbatim");
+    assert.ok(out[1].content[0].text.startsWith("⟨photon:manifest"), "R16: manifest replaces old digests");
+    assert.ok(out[1].content[0].text.includes("ids:"), "R16: manifest lists store ids");
+    assert.equal(out[0].content[0].text, "old user message", "R11: user message verbatim");
+    assert.equal(out[2].content[0].text, "recent user question", "R2: recent user verbatim");
 
-    // second projection of the projected context: tool digests are stable (R3)
+    // second projection of the projected context: manifests are stable, no churn
     const second = await harness.pi.fire("context", { messages: out }, ctx);
-    assert.ok(second && second.messages, "second projection returned");
-    assert.equal(second.messages[3].content[0].text, out[3].content[0].text, "tool digest stable across projections");
+    assert.equal(second, undefined, "manifests and verbatim tail are stable across projections");
 
-    // recall tool returns the exact original (R5)
+    // recall tool returns the exact original (R5), reachable from the manifest
     const tool = harness.pi.getTool("memory_recall");
     assert.ok(tool, "memory_recall registered");
-    const digestText = out[3].content[0].text;
-    const idMatch = digestText.match(/id=([0-9a-f]{6})/);
-    assert.ok(idMatch, "digest carries an id");
+    const digestText = out[1].content[0].text;
+    const idMatch = digestText.match(/ids:.*?([0-9a-f]{6})/);
+    assert.ok(idMatch, "manifest carries a store id");
     const result = await tool.execute("rc", { id: idMatch[1] }, undefined, undefined, ctx);
     assert.ok(result.content[0].text.includes("exact original"));
-    assert.ok(result.content[0].text.includes("beta result"), "verbatim content of the digested result returned");
+    assert.ok(result.content[0].text.includes("alpha result"), "verbatim content of the digested result returned");
 
     // anti-fabrication rules appended once (R6)
     const run1 = await harness.pi.fire("before_agent_start", { systemPrompt: "BASE" }, ctx);

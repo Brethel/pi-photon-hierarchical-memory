@@ -51,6 +51,19 @@ and is covered by unit tests in `tests/unit/` and the integration test in
   where the platform supports it). (Features: `store-safety.feature`,
   `structure-preservation.feature`)
 
+- **R16 — Deterministic L2 manifests (E05).** When enabled (`l2: true`),
+  spans of already-digested messages (never verbatim originals, never user
+  messages) SHALL be collapsed into bounded chunk manifests: each manifest
+  lists message-role histogram, tool-result and error counts, and the store
+  ids of its members (capped list), so every dropped digest stays reachable
+  via `memory_recall`. Chunk membership SHALL be anchored to absolute
+  message index (deterministic and stable as history appends); the number of
+  manifests SHALL be capped (`l2MaxManifests`) with older chunks merged into
+  one aggregate line, so projected historical cost stays bounded under fixed
+  configuration. Assistant tool-call messages and their results SHALL only
+  ever be dropped together (no orphaned pairing). (Feature:
+  `l2-manifests.feature`)
+
 - **R15 — Truthful budgets (C07).** Budgets (keepRecentTokens,
   toolContextTokens, maxProjectedTokens) SHALL be treated as targets, never
   unconditional hard caps. Protected content (user instructions per R11,

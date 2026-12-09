@@ -17,12 +17,15 @@ export const DEFAULT_CONFIG = {
   maxStoreEntryBytes: 65536, // per-entry store cap (R1, R9)
   digestModel: "heuristic", // "heuristic" | "auto" (phase 2)
   maxProjectedTokens: null, // optional projected-context target; overflow reported, never silently weakened (R15)
+  l2: true, // R16: collapse old digests into bounded chunk manifests
+  l2ChunkMessages: 20, // messages per L2 manifest chunk
+  l2MaxManifests: 8, // manifest cap; older chunks merge into one aggregate line
   enabled: true,
 };
 
-const BUDGET_KEYS = ["keepRecentTokens", "toolContextTokens", "chunkTokens", "digestMaxTokens", "retrievalChars", "maxStoreEntryBytes"];
+const BUDGET_KEYS = ["keepRecentTokens", "toolContextTokens", "chunkTokens", "digestMaxTokens", "retrievalChars", "maxStoreEntryBytes", "l2ChunkMessages", "l2MaxManifests"];
 const OPTIONAL_BUDGET_KEYS = ["maxProjectedTokens"]; // null = disabled
-const BOOL_KEYS = ["enabled"];
+const BOOL_KEYS = ["enabled", "l2"];
 const STRING_KEYS = ["digestModel"];
 const ALL_KEYS = [...BUDGET_KEYS, ...OPTIONAL_BUDGET_KEYS, ...BOOL_KEYS, ...STRING_KEYS];
 
