@@ -20,3 +20,14 @@ Feature: Configuration (R7)
     Given a project config exists and the project is not trusted
     When the config is loaded
     Then defaults are used and no project file was read
+
+  Scenario: maxProjectedTokens is an optional target, not a hard cap (R15)
+    Given a config with maxProjectedTokens set to a positive integer
+    When the config is loaded
+    Then the value is accepted
+    And null disables the target
+
+  Scenario: removed pinErrorResults knob is rejected as unknown (F19)
+    Given a config containing pinErrorResults
+    When the config is loaded
+    Then an error names the unknown key and defaults are used

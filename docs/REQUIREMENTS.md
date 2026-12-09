@@ -51,6 +51,15 @@ and is covered by unit tests in `tests/unit/` and the integration test in
   where the platform supports it). (Features: `store-safety.feature`,
   `structure-preservation.feature`)
 
+- **R15 — Truthful budgets (C07).** Budgets (keepRecentTokens,
+  toolContextTokens, maxProjectedTokens) SHALL be treated as targets, never
+  unconditional hard caps. Protected content (user instructions per R11,
+  uncaptured originals per R13) takes precedence over budget pressure; when
+  protection pushes the projection past `maxProjectedTokens`, stats SHALL
+  report the overflow explicitly instead of silently weakening protection.
+  The removed `pinErrorResults` knob (audit F19) SHALL be rejected as an
+  unknown key. (Features: `config.feature`, `stats.feature`)
+
 - **R6 — Anti-fabrication rules.** When the extension is active, the system
   prompt SHALL gain rules stating digests are lossy, exact values must be
   fetched via `memory_recall`, and digests must never be quoted as originals.

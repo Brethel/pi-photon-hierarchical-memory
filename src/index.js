@@ -177,6 +177,12 @@ export default function photonHierarchicalMemory(pi) {
               `digested messages: ${lastStats.digestedMessages}`,
               `verbatim window starts at message: ${lastStats.verbatimStart}`,
               `store entries: ${lastStats.storeEntries}`,
+              // R15: budgets are targets; protection can push the projection
+              // over them, which is reported here rather than silently weakened.
+              `protected verbatim content: ${lastStats.protectedTokens} tokens (user instructions, uncaptured originals)`,
+              ...(lastStats.overflow
+                ? [`OVERFLOW: projected context exceeds maxProjectedTokens (${config.maxProjectedTokens}) — protected content kept verbatim; no silent weakening`]
+                : []),
             ].join("\n")
           : "no projection yet this session",
       ];

@@ -105,3 +105,37 @@ describe("projectMessages — walker rules", () => {
     assert.ok(out[0].text.includes("⟨photon:digest"));
   });
 });
+
+// C07/R15: budgets are targets; protection reported, overflow reported.
+describe("budget accounting (R15)", () => {
+  it("protectedTokens counts user content kept verbatim outside the window", () => {
+    const messages = [
+      msg("user", "u".repeat(800)), // 200 tokens, oldest
+      msg("assistant", "a".repeat(800)), // 200, digested
+      msg("user", "recent"),
+    ];
+    const config = { ...cfg, keepRecentTokens: 10, maxProjectedTokens: 1000 };
+    const r = projectMessages(messages, { estimator: est, config, lookup: () => null });
+    assert.equal(r.stats.protectedTokens, 200);
+    assert.equal(r.stats.overflow, false);
+  });
+
+  it("overflow is reported, never silently weakened", () => {
+    const messages = [
+      msg("user", "u".repeat(1600)), // 400 tokens protected
+      msg("assistant", "a".repeat(1600)), // digested to a small digest
+      msg("user", "recent"),
+    ];
+    const config = { ...cfg, keepRecentTokens: 10, maxProjectedTokens: 100 };
+    const r = projectMessages(messages, { estimator: est, config, lookup: () => null });
+    assert.equal(r.stats.overflow, true);
+    // and protection is intact despite overflow
+    assert.equal(r.messages[0].text, messages[0].text);
+  });
+
+  it("no overflow check when maxProjectedTokens is null", () => {
+    const messages = [msg("user", "u".repeat(1600)), msg("assistant", "a".repeat(1600)), msg("user", "recent")];
+    const r = projectMessages(messages, { estimator: est, config: cfg, lookup: () => null });
+    assert.equal(r.stats.overflow, false);
+  });
+});

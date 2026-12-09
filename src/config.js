@@ -1,23 +1,30 @@
 // Config loading + validation. Budgets mirror PHOTON's runtime knobs
 // (see docs/PLAN.md §5). Defaults; global file; trusted project file.
+//
+// Budget semantics (R15, audit C07/F07): budgets are TARGETS, not hard caps.
+// Protected content (user instructions per R11, uncaptured originals per R13)
+// takes precedence; when protection pushes the projected context over
+// maxProjectedTokens, stats report the overflow instead of silently
+// weakening protection. There is no unconditional hard cap.
 import { readFileSync } from "node:fs";
 
 export const DEFAULT_CONFIG = {
-  keepRecentTokens: 6000, // verbatim window (R2)
+  keepRecentTokens: 6000, // verbatim window target (R2)
   toolContextTokens: 3000, // verbatim budget for older tool results (R3)
   chunkTokens: 2048, // digest grouping granularity (informational in v1)
   digestMaxTokens: 60, // digest body cap (R3)
   retrievalChars: 2048, // memory_recall output cap (R5)
   maxStoreEntryBytes: 65536, // per-entry store cap (R1, R9)
   digestModel: "heuristic", // "heuristic" | "auto" (phase 2)
-  pinErrorResults: true, // salience heuristic (R3)
+  maxProjectedTokens: null, // optional projected-context target; overflow reported, never silently weakened (R15)
   enabled: true,
 };
 
 const BUDGET_KEYS = ["keepRecentTokens", "toolContextTokens", "chunkTokens", "digestMaxTokens", "retrievalChars", "maxStoreEntryBytes"];
-const BOOL_KEYS = ["pinErrorResults", "enabled"];
+const OPTIONAL_BUDGET_KEYS = ["maxProjectedTokens"]; // null = disabled
+const BOOL_KEYS = ["enabled"];
 const STRING_KEYS = ["digestModel"];
-const ALL_KEYS = [...BUDGET_KEYS, ...BOOL_KEYS, ...STRING_KEYS];
+const ALL_KEYS = [...BUDGET_KEYS, ...OPTIONAL_BUDGET_KEYS, ...BOOL_KEYS, ...STRING_KEYS];
 
 function isPositiveInt(v) {
   return typeof v === "number" && Number.isInteger(v) && v > 0;
@@ -40,6 +47,9 @@ export function validateConfig(raw) {
     if (BUDGET_KEYS.includes(key)) {
       if (isPositiveInt(value)) config[key] = value;
       else errors.push(`config key "${key}" must be a positive integer, got ${JSON.stringify(value)}`);
+    } else if (OPTIONAL_BUDGET_KEYS.includes(key)) {
+      if (value === null || isPositiveInt(value)) config[key] = value;
+      else errors.push(`config key "${key}" must be a positive integer or null, got ${JSON.stringify(value)}`);
     } else if (BOOL_KEYS.includes(key)) {
       if (typeof value === "boolean") config[key] = value;
       else errors.push(`config key "${key}" must be a boolean, got ${JSON.stringify(value)}`);

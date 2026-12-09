@@ -11,3 +11,10 @@ Feature: Statistics (R8)
     Given a session with no tool results and no projection yet
     When /photon-stats runs
     Then the report contains zeros for after-projection accounting and no error
+
+  Scenario: Stats distinguish protected content from budget overflow (R15)
+    Given a projection with protected verbatim user content
+    When photon-stats runs
+    Then it reports the protected token weight separately
+    And when maxProjectedTokens is exceeded it reports OVERFLOW
+    And it never claims an unconditional hard cap

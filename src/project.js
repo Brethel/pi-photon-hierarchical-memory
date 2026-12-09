@@ -34,6 +34,8 @@ export function projectMessages(messages, { estimator = estimateTokens, config, 
   };
   if (zones.verbatimStart === 0) {
     stats.tokensAfter = tokensBefore;
+    stats.protectedTokens = 0;
+    stats.overflow = config.maxProjectedTokens != null && stats.tokensAfter > config.maxProjectedTokens;
     return { messages: out, stats };
   }
 
@@ -80,5 +82,14 @@ export function projectMessages(messages, { estimator = estimateTokens, config, 
 
   stats.tokensAfter = out.reduce((n, m) => n + estimator(m.text), 0);
   stats.savedTokens = Math.max(0, tokensBefore - stats.tokensAfter);
+  // R15 (C07): protected content (user instructions, uncaptured originals)
+  // is kept verbatim even outside the window; report its weight and any
+  // overflow against the optional maxProjectedTokens target. No silent
+  // weakening, no claimed hard cap.
+  stats.protectedTokens = 0;
+  for (let i = 0; i < zones.verbatimStart; i++) {
+    if (messages[i].role === "user") stats.protectedTokens += estimator(messages[i].text);
+  }
+  stats.overflow = config.maxProjectedTokens != null && stats.tokensAfter > config.maxProjectedTokens;
   return { messages: out, stats };
 }

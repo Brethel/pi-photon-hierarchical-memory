@@ -23,9 +23,25 @@ describe("validateConfig", () => {
     assert.ok(errors.some((e) => e.includes("hackerKey")));
   });
 
-  it("rejects non-boolean enabled / pinErrorResults", () => {
+  it("rejects non-boolean enabled", () => {
     const { errors } = validateConfig({ enabled: "yes" });
     assert.ok(errors.some((e) => e.includes("enabled")));
+  });
+
+  it("accepts maxProjectedTokens as positive integer or null (R15)", () => {
+    const ok = validateConfig({ maxProjectedTokens: 100000 });
+    assert.equal(ok.errors.length, 0);
+    assert.equal(ok.config.maxProjectedTokens, 100000);
+    const off = validateConfig({ maxProjectedTokens: null });
+    assert.equal(off.errors.length, 0);
+    assert.equal(off.config.maxProjectedTokens, null);
+    const bad = validateConfig({ maxProjectedTokens: 0 });
+    assert.ok(bad.errors.some((e) => e.includes("maxProjectedTokens")));
+  });
+
+  it("removed pinErrorResults knob is now an unknown key (F19)", () => {
+    const { errors } = validateConfig({ pinErrorResults: true });
+    assert.ok(errors.some((e) => e.includes("pinErrorResults")));
   });
 
   it("rejects non-string digestModel", () => {
