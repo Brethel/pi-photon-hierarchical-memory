@@ -193,4 +193,23 @@ describe("integration — full session flow through the extension", () => {
     assert.equal(ctx2, undefined, "unmodified context on projection failure");
     assert.ok(broken.ui.lastNotification.includes("projection failed"), "projection warning shown");
   });
+
+  it("native compaction: archive route announced, compaction untouched (R17)", async () => {
+    // given a session with captured entries
+    await harness.pi.fire("session_start", {}, ctx);
+    await harness.pi.fire(
+      "tool_result",
+      { toolCallId: "t1", toolName: "bash", input: {}, content: [{ type: "text", text: "stored output" }], isError: false },
+      ctx
+    );
+    // when pi's native compaction completes
+    const out = await harness.pi.fire("session_compact", { reason: "manual" }, ctx);
+    // then the extension does not interfere and announces the route
+    assert.equal(out, undefined, "extension never cancels or replaces compaction");
+    assert.ok(ctx.ui.lastNotification.includes("archive retained"));
+    assert.ok(ctx.ui.lastNotification.includes("memory_recall"));
+    // and a compaction summary (not a tool result) would never be captured
+    const storeFile = join(harness.sessionDir, "photon-memory", "session.jsonl");
+    assert.equal(readFileSync(storeFile, "utf8").trim().split("\n").length, 1, "summary not captured");
+  });
 });

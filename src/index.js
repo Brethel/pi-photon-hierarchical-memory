@@ -155,6 +155,24 @@ export default function photonHierarchicalMemory(pi) {
     return { systemPrompt: `${event.systemPrompt}\n\n${RULES}` };
   });
 
+  // R17: cooperate with native compaction — never cancel or replace it;
+  // announce that the archive and its query-recall route survive compaction.
+  // Compaction summaries are not tool results, so they are never captured.
+  pi.on("session_compact", (_event, ctx) => {
+    if (!config.enabled) return undefined;
+    try {
+      const s = ensureStore(ctx);
+      const entries = s ? s.count() : 0;
+      ctx.ui.notify?.(
+        `photon-memory: native compaction done. Photon archive retained (${entries} entries) — archived originals stay reachable via memory_recall({query}).`,
+        "info"
+      );
+    } catch {
+      // notification is best-effort; compaction outcome is untouched
+    }
+    return undefined;
+  });
+
   // R5: recall tool.
   pi.registerTool({
     name: "memory_recall",

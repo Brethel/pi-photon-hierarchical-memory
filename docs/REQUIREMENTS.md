@@ -64,6 +64,12 @@ and is covered by unit tests in `tests/unit/` and the integration test in
   ever be dropped together (no orphaned pairing). (Feature:
   `l2-manifests.feature`)
 
+- **R17 — Compaction cooperation (E08).** Photon SHALL never cancel or
+  replace pi's native compaction. On `session_compact`, Photon SHALL announce
+  that its archive is retained and archived originals remain reachable via
+  `memory_recall({query})`. Compaction summaries SHALL NOT be captured as
+  tool results. (Feature: `store-safety.feature`)
+
 - **R15 — Truthful budgets (C07).** Budgets (keepRecentTokens,
   toolContextTokens, maxProjectedTokens) SHALL be treated as targets, never
   unconditional hard caps. Protected content (user instructions per R11,

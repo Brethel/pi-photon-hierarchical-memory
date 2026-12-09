@@ -39,3 +39,10 @@ Feature: Store safety (R9)
     Given the store is initialized on a POSIX filesystem
     Then the store directory is owner-only (0o700)
     And the store file is owner-only (0o600)
+
+  Scenario: Native compaction keeps the archive route (R17)
+    Given a session with captured entries
+    When pi's native compaction completes
+    Then Photon does not cancel or replace the compaction
+    And a notice states the archive is retained and query recall still works
+    And the compaction summary is never captured as a tool result
