@@ -42,7 +42,7 @@ export function extractBody(content, { maxTokens, estimator = estimateTokens }) 
   return chosen;
 }
 
-// Compact, single-line representation of the tool input.
+// Compact, single-line representation of the tool input (generic fallback).
 export function gistInput(input) {
   if (input && typeof input === "object") {
     const command = input.command ?? input.path ?? input.pattern ?? input.query;
@@ -57,6 +57,49 @@ export function gistInput(input) {
     s = String(input);
   }
   return s.length > 80 ? s.slice(0, 80) + "…" : s;
+}
+
+// E03: tool-family-aware digest gist. Deterministic, bounded, and derived
+// only from captured input/details — missing metadata is omitted, never
+// invented (verified against pi 1.8.0 tool schemas).
+const FAMILY = {
+  bash: "shell",
+  powershell: "shell",
+  read: "read",
+  grep: "search",
+  find: "search",
+  ls: "ls",
+  edit: "mutate",
+  write: "mutate",
+};
+
+function cap(s) {
+  return s.length > 80 ? s.slice(0, 80) + "…" : s;
+}
+
+export function toolGist(tool, input = {}, details = null) {
+  const family = FAMILY[tool] ?? "generic";
+  if (family === "shell" && typeof input.command === "string") {
+    const flags = [];
+    if (details?.truncation) flags.push("output truncated");
+    if (details?.fullOutputPath) flags.push("full output saved");
+    return cap(input.command) + (flags.length ? ` [${flags.join(", ")}]` : "");
+  }
+  if (family === "read" && typeof input.path === "string") {
+    const range = input.offset != null || input.limit != null ? ` (offset ${input.offset ?? 0}, limit ${input.limit ?? "?"})` : "";
+    const trunc = details?.truncation ? " [content truncated]" : "";
+    return cap(`${input.path}${range}`) + trunc;
+  }
+  if (family === "search" && typeof input.pattern === "string") {
+    return cap(`/${input.pattern}/ in ${input.path ?? "."}`);
+  }
+  if (family === "ls" && typeof input.path === "string") {
+    return cap(`ls ${input.path}`);
+  }
+  if (family === "mutate" && typeof input.path === "string") {
+    return cap(`${tool} ${input.path}`);
+  }
+  return gistInput(input);
 }
 
 // opts: { id, tool, inputGist, outcome, body, maxTokens, estimator }

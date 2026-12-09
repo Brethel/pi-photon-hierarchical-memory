@@ -96,6 +96,8 @@ export default function photonHierarchicalMemory(pi) {
         input: event.input,
         content: text,
         isError: event.isError,
+        // E03: structured tool details (truncation flags etc.) for digests
+        details: event.details ?? null,
         // R14: branch tip at capture time, for active-ancestry search filtering
         leafId: ctx.sessionManager.getLeafId?.() ?? null,
       });

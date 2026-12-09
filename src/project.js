@@ -1,12 +1,20 @@
 // Context projection (R2–R4). Walks messages newest→oldest, keeps a verbatim
 // window, digests older tool results and message text. Never adds, removes,
 // reorders, or merges messages. Input is never mutated.
-import { digestToolResult, digestAssistantMessage, gistInput } from "./digest.js";
+import { digestToolResult, digestAssistantMessage, toolGist } from "./digest.js";
 import { estimateTokens } from "./estimator.js";
 
 // Zone computation: verbatim window = newest messages whose total estimated
 // tokens fit keepRecentTokens (the message that pushes over budget is the
 // first digest-zone message).
+function safeParse(json) {
+  try {
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+}
+
 export function computeZones(messages, { estimator = estimateTokens, config }) {
   let acc = 0;
   let verbatimStart = messages.length;
@@ -58,7 +66,7 @@ export function projectMessages(messages, { estimator = estimateTokens, config, 
     m.text = digestToolResult({
       id: entry.id,
       tool: m.toolName ?? "tool",
-      inputGist: gistInput(entry.input),
+      inputGist: toolGist(m.toolName ?? entry.tool, entry.input ?? {}, entry.details ? safeParse(entry.details) : null),
       outcome: m.isError ? "error" : "ok",
       body: entry.content,
       maxTokens: config.digestMaxTokens,

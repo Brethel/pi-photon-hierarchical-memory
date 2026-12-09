@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { digestToolResult, digestAssistantMessage } from "../../src/digest.js";
+import { digestToolResult, digestAssistantMessage, toolGist } from "../../src/digest.js";
 import { estimateTokens } from "../../src/estimator.js";
 
 const est = estimateTokens;
@@ -58,5 +58,36 @@ describe("digestAssistantMessage", () => {
     assert.ok(d.includes("⟨photon:digest"));
     assert.ok(d.includes("a.js, b.js"));
     assert.ok(est(d) <= 40 + 20);
+  });
+});
+
+// E03: tool-family-aware gists — deterministic, bounded, nothing invented.
+describe("toolGist (E03)", () => {
+  it("shell: command + truncation flags, no fabricated exit code", () => {
+    assert.equal(toolGist("bash", { command: "npm test" }), "npm test");
+    assert.equal(toolGist("bash", { command: "big" }, { truncation: { truncated: true } }), "big [output truncated]");
+  });
+
+  it("read: path + range + truncation", () => {
+    assert.equal(toolGist("read", { path: "src/x.js" }), "src/x.js");
+    assert.equal(toolGist("read", { path: "src/x.js", offset: 10, limit: 5 }), "src/x.js (offset 10, limit 5)");
+    assert.equal(toolGist("read", { path: "p" }, { truncation: {} }), "p [content truncated]");
+  });
+
+  it("search: pattern and scope", () => {
+    assert.equal(toolGist("grep", { pattern: "photon", path: "src" }), "/photon/ in src");
+    assert.equal(toolGist("find", { pattern: "x" }), "/x/ in .");
+  });
+
+  it("mutate and generic families", () => {
+    assert.equal(toolGist("edit", { path: "a.js" }), "edit a.js");
+    assert.equal(toolGist("write", { path: "b.js" }), "write b.js");
+    assert.equal(toolGist("custom", { query: "q" }), "q");
+  });
+
+  it("long commands are capped", () => {
+    const g = toolGist("bash", { command: "c".repeat(200) });
+    assert.ok(g.length <= 82);
+    assert.ok(g.endsWith("…"));
   });
 });

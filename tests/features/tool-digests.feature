@@ -24,3 +24,20 @@ Feature: Tool-result digests (R3)
     Given a conversation with an old tool result that was never captured
     When the context is projected
     Then its digest is derived from the message text itself and carries a no-store hint
+
+  Scenario: Shell digest gists the command and truncation state (E03)
+    Given an old bash tool result captured with command "npm test" and truncation details
+    When the context is projected
+    Then the digest header contains the command verbatim
+    And the header notes output truncation
+    And no exit code is claimed (it was not captured)
+
+  Scenario: Read digest gists path and range (E03)
+    Given an old read tool result captured with path "src/x.js" offset 10 limit 5
+    When the context is projected
+    Then the digest header contains the path and the range
+
+  Scenario: Search digest gists pattern and scope (E03)
+    Given an old grep tool result captured with pattern "photon" and path "src"
+    When the context is projected
+    Then the digest header contains the pattern and the scope

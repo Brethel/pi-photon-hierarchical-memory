@@ -63,10 +63,19 @@ export function createStore({ filePath, maxEntryBytes = DEFAULT_MAX_ENTRY_BYTES 
       if (entry === null || typeof entry !== "object") {
         throw new Error("store.append: entry must be an object");
       }
-      const { toolCallId, tool, input, content, isError = false, leafId = null } = entry;
+      const { toolCallId, tool, input, content, isError = false, leafId = null, details = null } = entry;
       if (!toolCallId) throw new Error("store.append: entry toolCallId is required");
       if (!tool) throw new Error("store.append: entry tool is required");
       if (typeof content !== "string") throw new Error("store.append: entry content must be a string");
+      // E03: tool details (exit/truncation metadata) — small structured JSON.
+      let storedDetails = null;
+      if (details && typeof details === "object") {
+        try {
+          storedDetails = JSON.stringify(details).slice(0, 2048);
+        } catch {
+          storedDetails = null;
+        }
+      }
       let stored = content;
       let truncated = false;
       if (Buffer.byteLength(stored, "utf8") > maxEntryBytes) {
@@ -83,6 +92,7 @@ export function createStore({ filePath, maxEntryBytes = DEFAULT_MAX_ENTRY_BYTES 
         isError: Boolean(isError),
         truncated,
         leafId: leafId ?? null,
+        details: storedDetails,
       };
       // mode applies at file creation; 0o600 & ~umask stays owner-only
       appendFileSync(filePath, JSON.stringify(record) + "\n", { encoding: "utf8", mode: 0o600 });
