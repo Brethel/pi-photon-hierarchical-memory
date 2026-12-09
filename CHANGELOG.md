@@ -12,6 +12,31 @@
 - R12: memory_recall reports honest completeness (captureComplete,
   retrievalComplete) and paginates oversized originals with offset/limit;
   recall-by-id is bounded (audit F02/F18).
+- C03: provider message-integrity fixtures — parallel calls, non-text parts,
+  multi-part text (pairing, images and reasoning blocks never rewritten).
+- C04/R14: branch tip recorded at capture; default query search restricted
+  to the active session branch (audit F04).
+- C07/R15: budgets documented as targets with explicit overflow reporting;
+  dead `pinErrorResults` knob removed (rejected as unknown key, audit F19).
+- C08: README claims corrected to match verified behavior (audit F09).
+- E01: `/photon-stats` gains machine-readable `json` mode, lifecycle
+  counters (captures/recalls/failures), archive size, budget accounting.
+- E03: tool-family digests — tool `details` captured; family-aware gists for
+  bash/read/grep/find/ls/edit/write (verified against pi 1.8.0 schemas).
+- E05/R16: deterministic L2 manifests — old digests collapse into bounded
+  chunk manifests (capped count + aggregate line); chunk membership anchored
+  to absolute message index; assistant/result groups dropped only whole;
+  every dropped digest stays reachable by id or search; `l2: false` restores
+  per-message digests.
+- E08/R17: native compaction cooperation — archive route announced on
+  `session_compact`; compaction never cancelled or replaced; summaries never
+  captured.
+
+Deferred pending real-world measurement (per plan §11 — no unmeasured
+policy changes): E02 behavioral recall utilization, E04 token-estimator
+calibration, E06 cache-aware promotion hysteresis, E07 real pi/provider
+contract tests and benchmarks, E09 archive indexing (superseded by the F20
+read cache; revisit only if measured costs justify).
 
 ## 0.1.0
 

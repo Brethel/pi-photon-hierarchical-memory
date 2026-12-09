@@ -127,3 +127,35 @@ tool-heavy pi session (plan §5 item 7). Defer to S0 completion with E07.
 4. **C02 (F02, F18)** — completeness flags + bounded recall.
 5. **C06 (F06, F08)** — fail-safe projection, digest suppression on capture failure.
 6. C03/C04/C07/C08 per plan, informed by §4 verdicts.
+
+## 9. Post-implementation status (audit follow-up)
+
+All S0–S2 gates plus E01/E03/E05/E08 are implemented, BDD-tested, and
+committed (see CHANGELOG "Unreleased"). Finding resolutions:
+
+| Finding | Resolution |
+|---|---|
+| F01 | R11: user messages always verbatim (C01) |
+| F02/F18 | R12: completeness labels + bounded paginated recall (C02) |
+| F03 | C03 fixtures; residual real-serializer check deferred to E07 |
+| F04 | R14: branch-tip recording + active-ancestry search (C04) |
+| F05 | R10: internal recall results never captured (C05) |
+| F06/F08 | R13: fail-safe projection, restrictive permissions, fail-open handlers (C06) |
+| F07/F19 | R15: targets + overflow reporting; dead knobs removed (C07) |
+| F09 | README corrected (C08) |
+| F10 | estimator unchanged; calibration deferred to E04 (needs provider data) |
+| F11 | accepted; promotion hysteresis deferred to E06 (needs measured cache metrics) |
+| F12 | bounded by E05/R16 L2 manifests |
+| F13 | improved by E03 tool-family digests; generic fallback retained |
+| F14 | still open — mock harness only; E07 real-contract tests pending |
+| F15 | accepted by design; E09 lifecycle deferred until measured need |
+| F16 | still open — behavioral recall test (E02) pending real harness |
+| F17 | fixed: ephemeral sessions guarded |
+| F18 | fixed with F02 (R12) |
+| F19 | fixed: dead knobs removed (R15) |
+| F20 | fixed: mtime+size read cache (21 s → 46 ms at 1k turns) |
+
+Remaining path to a v0.2 release candidate: E02/E04/E06/E07 (and E09 if
+justified) all require a real pi runtime and provider metrics; the mock-suite
+gates are green. Per plan §8, release gates that cite real workloads cannot
+be claimed from mock runs.
