@@ -150,4 +150,26 @@ describe("integration — full session flow through the extension", () => {
     // with default keepRecentTokens 6000 everything stays verbatim
     assert.equal(event, undefined, "defaults (not project overrides) applied for untrusted project");
   });
+
+  it("ephemeral session: capture and projection no-op instead of crashing", async () => {
+    // Given a context whose session file is undefined (ephemeral session)
+    const ephemeral = createMockContext({
+      sessionDir: harness.sessionDir,
+      sessionFile: undefined,
+    });
+    await harness.pi.fire("session_start", {}, ephemeral);
+    // When a tool result is captured
+    const captured = await harness.pi.fire(
+      "tool_result",
+      { toolCallId: "t1", toolName: "bash", input: {}, content: [{ type: "text", text: "x" }], isError: false },
+      ephemeral
+    );
+    // Then the handler does not throw and nothing is stored
+    assert.equal(captured, undefined);
+    assert.equal(existsSync(join(harness.sessionDir, "photon-memory")), false, "no store directory for ephemeral session");
+    // And recall reports the empty store instead of crashing
+    const tool = harness.pi.getTool("memory_recall");
+    const recalled = await tool.execute("rc", { query: "x" }, undefined, undefined, ephemeral);
+    assert.ok(recalled.content[0].text.includes("ephemeral"));
+  });
 });

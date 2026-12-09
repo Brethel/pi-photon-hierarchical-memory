@@ -33,10 +33,14 @@ export default function photonHierarchicalMemory(pi) {
   let lastStats = null;
   let totalSaved = 0;
 
+  // Returns the store, or null for ephemeral sessions (no session file on
+  // disk → nothing to key capture on; audit F17).
   function ensureStore(ctx) {
     if (store) return store;
+    const sessionFile = ctx.sessionManager.getSessionFile();
+    if (!sessionFile) return null;
     const sessionDir = ctx.sessionManager.getSessionDir();
-    const sessionId = basename(ctx.sessionManager.getSessionFile()).replace(/\.jsonl$/, "");
+    const sessionId = basename(sessionFile).replace(/\.jsonl$/, "");
     store = createStore({
       filePath: join(sessionDir, "photon-memory", `${sessionId}.jsonl`),
       maxEntryBytes: config.maxStoreEntryBytes,
@@ -59,6 +63,7 @@ export default function photonHierarchicalMemory(pi) {
   pi.on("tool_result", (event, ctx) => {
     if (!config.enabled) return undefined;
     const s = ensureStore(ctx);
+    if (!s) return undefined;
     const text = (event.content ?? [])
       .filter((p) => p && p.type === "text")
       .map((p) => p.text)
@@ -78,6 +83,7 @@ export default function photonHierarchicalMemory(pi) {
   pi.on("context", (event, ctx) => {
     if (!config.enabled) return undefined;
     const s = ensureStore(ctx);
+    if (!s) return undefined;
     const { views, piMessages } = toView(event.messages);
     // project over the view shape (same length/order), then write digests back
     const { messages: projected, stats } = projectMessages(views, {
@@ -117,6 +123,7 @@ export default function photonHierarchicalMemory(pi) {
       : { type: "object", properties: {} }, // schema enforced in execute() either way
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const s = ensureStore(ctx);
+      if (!s) return { content: [{ type: "text", text: "photon-memory: ephemeral session — nothing captured." }] };
       const text = recall(s, params, { retrievalChars: config.retrievalChars });
       return { content: [{ type: "text", text }], details: { store: s.filePath } };
     },
