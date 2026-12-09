@@ -32,7 +32,7 @@ function idFooter(entry, page, offset) {
   return `— ${capture}; ${nav}`;
 }
 
-export function recall(store, params = {}, { retrievalChars = DEFAULT_RETRIEVAL_CHARS } = {}) {
+export function recall(store, params = {}, { retrievalChars = DEFAULT_RETRIEVAL_CHARS, ancestry } = {}) {
   const { id, query } = params;
   const offset = params.offset ?? 0;
   const limit = params.limit ?? retrievalChars;
@@ -68,7 +68,7 @@ export function recall(store, params = {}, { retrievalChars = DEFAULT_RETRIEVAL_
     };
   }
 
-  const hits = store.search(query, { limit: 20, maxChars: limit });
+  const hits = store.search(query, { limit: 20, maxChars: limit, ancestry });
   if (hits.length === 0) {
     return { text: `photon-memory: no match for query "${query.slice(0, 80)}".`, meta: { query, found: false, retrievalComplete: true } };
   }

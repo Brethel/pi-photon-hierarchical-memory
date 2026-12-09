@@ -58,11 +58,12 @@ export function createStore({ filePath, maxEntryBytes = DEFAULT_MAX_ENTRY_BYTES 
 
     // Appends verbatim content; truncates at maxEntryBytes with a flag.
     // Returns the stored entry. Validates input at this trust boundary.
+    // leafId records the branch tip at capture time (R14, audit F04/C04).
     append(entry) {
       if (entry === null || typeof entry !== "object") {
         throw new Error("store.append: entry must be an object");
       }
-      const { toolCallId, tool, input, content, isError = false } = entry;
+      const { toolCallId, tool, input, content, isError = false, leafId = null } = entry;
       if (!toolCallId) throw new Error("store.append: entry toolCallId is required");
       if (!tool) throw new Error("store.append: entry tool is required");
       if (typeof content !== "string") throw new Error("store.append: entry content must be a string");
@@ -81,6 +82,7 @@ export function createStore({ filePath, maxEntryBytes = DEFAULT_MAX_ENTRY_BYTES 
         content: stored,
         isError: Boolean(isError),
         truncated,
+        leafId: leafId ?? null,
       };
       // mode applies at file creation; 0o600 & ~umask stays owner-only
       appendFileSync(filePath, JSON.stringify(record) + "\n", { encoding: "utf8", mode: 0o600 });
@@ -110,13 +112,17 @@ export function createStore({ filePath, maxEntryBytes = DEFAULT_MAX_ENTRY_BYTES 
 
     // Literal substring search, case-insensitive, newest first.
     // query is treated as plain text only (R9): no regex, no path handling.
-    search(query, { limit = 20, maxChars = Infinity } = {}) {
+    // ancestry: optional Set of entry ids on the active branch. Records with a
+    // leafId outside it are from abandoned branches and are excluded (R14);
+    // legacy records without leafId are always included.
+    search(query, { limit = 20, maxChars = Infinity, ancestry } = {}) {
       if (typeof query !== "string" || query.length === 0) return [];
       const needle = query.toLowerCase();
       const hits = [];
       const all = readAll();
       for (let i = all.length - 1; i >= 0 && hits.length < limit; i--) {
         const e = all[i];
+        if (e.leafId && ancestry && !ancestry.has(e.leafId)) continue;
         if (e.content.toLowerCase().includes(needle)) {
           hits.push(maxChars < Infinity ? { ...e, content: e.content.slice(0, maxChars) } : e);
         }

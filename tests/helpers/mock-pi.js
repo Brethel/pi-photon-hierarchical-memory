@@ -51,7 +51,7 @@ export function createMockPi({ sessionDir = makeSessionDir() } = {}) {
   return { pi, handlers, tools, commands, sessionDir, sessionFile };
 }
 
-export function createMockContext({ sessionDir, sessionFile, trusted = true } = {}) {
+export function createMockContext({ sessionDir, sessionFile, trusted = true, leafId = "leaf-main" } = {}) {
   return {
     cwd: sessionDir,
     hasUI: false,
@@ -69,6 +69,8 @@ export function createMockContext({ sessionDir, sessionFile, trusted = true } = 
       getSessionDir: () => sessionDir,
       getSessionId: () => "test-session",
       getEntries: () => [],
+      getLeafId: () => leafId,
+      getBranch: () => [{ id: leafId }],
     },
   };
 }

@@ -30,3 +30,9 @@ Feature: Recall tool (R5)
     Then the reply holds at most one page
     And the reply names the next offset to fetch
     And concatenating all pages reproduces the stored original exactly
+
+  Scenario: Search stays within the active branch (R14)
+    Given records captured under two different branch tips in one session
+    When memory_recall is searched while the second branch is active
+    Then only records from the active branch ancestry are returned
+    And explicit lookup by id still finds a record from the other branch

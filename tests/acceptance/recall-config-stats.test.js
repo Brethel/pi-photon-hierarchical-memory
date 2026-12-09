@@ -145,3 +145,21 @@ describe("recall.feature — R12 completeness and pagination", () => {
     assert.equal(assembled, content);
   });
 });
+
+// C04/F04: default search is restricted to the active branch ancestry (R14).
+describe("recall.feature — R14 active-ancestry search", () => {
+  it("Search excludes records captured under an abandoned branch", () => {
+    const s = createStore({ filePath: `${makeSessionDir()}/store.jsonl` });
+    const main = s.append({ toolCallId: "m1", tool: "bash", input: {}, content: "contradictory result main", leafId: "leaf-main" });
+    const side = s.append({ toolCallId: "s1", tool: "bash", input: {}, content: "contradictory result side", leafId: "leaf-side" });
+    // When the main branch is active
+    const ancestry = new Set(["leaf-main"]);
+    const reply = recall(s, { query: "contradictory result" }, { ancestry });
+    // Then only the active-branch record is returned
+    assert.ok(reply.text.includes(main.id));
+    assert.ok(!reply.text.includes(side.id));
+    // And explicit id lookup still finds the other branch's record (opt-in)
+    const byId = recall(s, { id: side.id }, { ancestry });
+    assert.ok(byId.text.includes("contradictory result side"));
+  });
+});

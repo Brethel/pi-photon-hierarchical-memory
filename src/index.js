@@ -80,6 +80,8 @@ export default function photonHierarchicalMemory(pi) {
         input: event.input,
         content: text,
         isError: event.isError,
+        // R14: branch tip at capture time, for active-ancestry search filtering
+        leafId: ctx.sessionManager.getLeafId?.() ?? null,
       });
     } catch (err) {
       ctx.ui.notify?.(`photon-memory: capture failed, original stays in context: ${err.message}`, "error");
@@ -141,7 +143,18 @@ export default function photonHierarchicalMemory(pi) {
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const s = ensureStore(ctx);
       if (!s) return { content: [{ type: "text", text: "photon-memory: ephemeral session — nothing captured." }] };
-      const { text, meta } = recall(s, params, { retrievalChars: config.retrievalChars });
+      // R14: restrict query search to the active branch ancestry; explicit id
+      // lookup stays available (opt-in, may cross branches).
+      let ancestry;
+      try {
+        const branch = ctx.sessionManager.getBranch?.();
+        ancestry = new Set(branch ? branch.map((e) => e.id) : []);
+        const leafId = ctx.sessionManager.getLeafId?.();
+        if (leafId) ancestry.add(leafId);
+      } catch {
+        ancestry = undefined; // no traversal available → unfiltered (legacy)
+      }
+      const { text, meta } = recall(s, params, { retrievalChars: config.retrievalChars, ancestry });
       // meta carries the C02 completeness contract (captureComplete, retrievalComplete, pagination)
       return { content: [{ type: "text", text }], details: { ...meta, store: s.filePath } };
     },
