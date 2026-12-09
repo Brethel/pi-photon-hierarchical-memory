@@ -1,7 +1,7 @@
 // Context projection (R2–R4). Walks messages newest→oldest, keeps a verbatim
 // window, digests older tool results and message text. Never adds, removes,
 // reorders, or merges messages. Input is never mutated.
-import { digestToolResult, digestUserMessage, digestAssistantMessage, gistInput } from "./digest.js";
+import { digestToolResult, digestAssistantMessage, gistInput } from "./digest.js";
 import { estimateTokens } from "./estimator.js";
 
 // Zone computation: verbatim window = newest messages whose total estimated
@@ -63,16 +63,14 @@ export function projectMessages(messages, { estimator = estimateTokens, config, 
     stats.changed = true;
   }
 
-  // Older user/assistant messages become digest lines. First line of user
-  // messages survives verbatim (R4). Tool-call messages keep their metadata.
+  // Older assistant messages become digest lines. User messages are never
+  // digested (R11, audit F01/C01): binding instructions may sit anywhere in
+  // them, and no salience heuristic can be trusted to keep them. Correctness
+  // over token count (invariant 8). Tool-call messages keep their metadata.
   for (let i = 0; i < zones.verbatimStart; i++) {
     const m = out[i];
-    if (m.role === "toolResult") continue;
-    if (m.role === "user") {
-      m.text = digestUserMessage(m.text, { maxTokens: config.digestMaxTokens, estimator });
-    } else {
-      m.text = digestAssistantMessage(m.text, { maxTokens: config.digestMaxTokens, estimator });
-    }
+    if (m.role === "toolResult" || m.role === "user") continue;
+    m.text = digestAssistantMessage(m.text, { maxTokens: config.digestMaxTokens, estimator });
     stats.digestedMessages++;
     stats.changed = true;
   }

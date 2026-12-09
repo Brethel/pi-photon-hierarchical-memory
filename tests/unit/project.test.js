@@ -40,7 +40,7 @@ describe("projectMessages — walker rules", () => {
 
   it("stats account tokensBefore and tokensAfter", () => {
     const messages = [
-      msg("user", "x".repeat(2000)), // 500 tokens
+      msg("assistant", "x".repeat(2000)), // 500 tokens
       msg("user", "y".repeat(200)), // 50 tokens — over keepRecentTokens
     ];
     const r = projectMessages(messages, { estimator: est, config: cfg, lookup: () => null });

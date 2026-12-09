@@ -7,11 +7,11 @@ Feature: Structure preservation (R4)
     Then the projected list has the same length
     And role and toolCallId sequence match the input exactly
 
-  Scenario: Old user message keeps its first line
-    Given an old user message of more than one line
+  Scenario: Old user messages stay verbatim (R11)
+    Given an old user message of more than one line with a binding constraint in a later line
     When the context is projected
-    Then its projected text starts with the original first line
-    And it is marked as a digest
+    Then its projected text is byte-identical to the original
+    And the binding constraint is still present verbatim
 
   Scenario: Assistant tool-call message is never orphaned
     Given an old assistant message that contains tool calls

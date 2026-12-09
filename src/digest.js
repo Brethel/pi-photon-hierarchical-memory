@@ -81,18 +81,6 @@ export function digestToolResult({
   return [header, ...bodyLines.map((l) => `  ${l}`), storeNote].join("\n");
 }
 
-// User messages keep their first line verbatim (R4); the rest is marked digested.
-const USER_MARKER = "⟨photon:digest⟩ older user message — remaining detail reduced (lossy, not the full original).";
-
-export function digestUserMessage(text, { maxTokens, estimator = estimateTokens }) {
-  const lines = String(text ?? "").split("\n");
-  const headBudget = Math.max(0, maxTokens - estimator(USER_MARKER));
-  const first = capToBudget(lines[0] ?? "", headBudget, estimator);
-  const rest = lines.slice(1).join("\n");
-  const kept = extractBody(rest, { maxTokens: Math.max(0, maxTokens - estimator(first) - estimator(USER_MARKER)), estimator });
-  return [first, USER_MARKER, ...kept.map((l) => `  ${l}`)].join("\n");
-}
-
 // Assistant message digest: first line + informative lines, marked lossy.
 export function digestAssistantMessage(text, { maxTokens, estimator = estimateTokens }) {
   const prefix = "⟨photon:digest⟩ assistant — reduced (lossy, not the full original): ";

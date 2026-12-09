@@ -181,10 +181,11 @@ describe("structure-preservation.feature — R4", () => {
     );
   });
 
-  it("Old user message keeps its first line", () => {
+  it("Old user messages stay verbatim (R11)", () => {
     const firstLine = "Refactor the auth module";
+    const constraint = "NEVER delete files under src/legacy";
     const messages = [
-      msg("user", `${firstLine}\nHere are details:\n${"detail ".repeat(200)}`),
+      msg("user", `${firstLine}\nHere are details:\n${"detail ".repeat(200)}\n${constraint}`),
       msg("user", "recent"),
     ];
     const config = { ...DEFAULT_CONFIG, keepRecentTokens: 30 };
@@ -193,9 +194,9 @@ describe("structure-preservation.feature — R4", () => {
       config,
       lookup: () => null,
     });
-    // First line verbatim, marked as digest
-    assert.ok(out[0].text.startsWith(firstLine));
-    assert.ok(out[0].text.includes("⟨photon:digest"));
+    // Whole message verbatim: binding constraints may sit on any line (C01/F01)
+    assert.equal(out[0].text, messages[0].text);
+    assert.ok(out[0].text.includes(constraint));
   });
 
   it("Assistant tool-call message is never orphaned", () => {

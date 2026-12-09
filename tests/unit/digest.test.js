@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { digestToolResult, digestUserMessage, digestAssistantMessage } from "../../src/digest.js";
+import { digestToolResult, digestAssistantMessage } from "../../src/digest.js";
 import { estimateTokens } from "../../src/estimator.js";
 
 const est = estimateTokens;
@@ -46,26 +46,6 @@ describe("digestToolResult", () => {
     const d = digestToolResult({ ...base, body: "", maxTokens: 60, estimator: est });
     assert.ok(d.startsWith("⟨photon:digest"));
     assert.ok(d.includes("memory_recall"));
-  });
-});
-
-describe("digestUserMessage", () => {
-  it("keeps the first line verbatim and marks lossy", () => {
-    const d = digestUserMessage("First line stays\n" + "filler ".repeat(300), {
-      maxTokens: 40,
-      estimator: est,
-    });
-    assert.ok(d.startsWith("First line stays"));
-    assert.ok(d.includes("⟨photon:digest"));
-    assert.ok(est(d) <= 40 + 20);
-  });
-
-  it("single-line long message is truncated", () => {
-    const d = digestUserMessage("w".repeat(5000), { maxTokens: 30, estimator: est });
-    assert.ok(est(d) <= 30 + 20);
-    // R4: user digest starts with the (budget-capped) first line, marker follows
-    assert.ok(d.startsWith("w"));
-    assert.ok(d.includes("⟨photon:digest"));
   });
 });
 

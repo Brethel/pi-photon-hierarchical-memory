@@ -27,8 +27,8 @@ and is covered by unit tests in `tests/unit/` and the integration test in
 - **R4 — Structure preservation.** Projection SHALL NOT add, remove, reorder,
   or merge messages. Message count, order, and roles SHALL be unchanged, so
   assistant tool-call messages are never orphaned from their results. Older
-  user messages SHALL keep their first line verbatim. Older non-user message
-  text SHALL be reduced to digest lines. (Feature: `structure-preservation.feature`)
+  non-user message text SHALL be reduced to digest lines.
+  (Feature: `structure-preservation.feature`)
 
 - **R5 — Recall tool.** A `memory_recall` tool SHALL return the exact stored
   original for an id, or bounded (default 2048 chars) case-insensitive
@@ -52,6 +52,12 @@ and is covered by unit tests in `tests/unit/` and the integration test in
 - **R10 — No recursive capture.** Photon SHALL NOT capture the results of its
   own `memory_recall` tool into the store; they are derived views of existing
   records, not new evidence. (Feature: `capture.feature`)
+
+- **R11 — User instructions verbatim.** Projection SHALL leave user messages
+  byte-identical regardless of age or budget pressure: binding instructions
+  may sit on any line, and no salience heuristic is trusted to preserve them.
+  Correctness takes precedence over token savings. (Feature:
+  `structure-preservation.feature`)
 
 ## Security / trust boundaries
 
