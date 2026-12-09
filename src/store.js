@@ -1,6 +1,6 @@
 // Append-only JSONL store for verbatim tool results (R1, R9).
 // One file per session, inside the session directory. Writes are size-capped.
-import { mkdirSync, appendFileSync, readFileSync, existsSync } from "node:fs";
+import { mkdirSync, appendFileSync, readFileSync, existsSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 import { randomBytes } from "node:crypto";
 
@@ -17,8 +17,26 @@ export function createStore({ filePath, maxEntryBytes = DEFAULT_MAX_ENTRY_BYTES 
   }
   mkdirSync(dirname(filePath), { recursive: true });
 
+  // Parsed-line cache keyed by (mtime, size). This process is the only
+  // writer (append updates the signature), but external edits to the file
+  // change its signature and trigger a re-parse. Avoids the O(n²)
+  // re-read-per-lookup of the original implementation (audit F20).
+  let cache = null;
+  let cacheSig = "";
   function readAll() {
-    if (!existsSync(filePath)) return [];
+    let sig;
+    try {
+      const st = statSync(filePath);
+      sig = `${st.mtimeMs}:${st.size}`;
+    } catch {
+      sig = ""; // missing file
+    }
+    if (cache && sig === cacheSig) return cache;
+    if (sig === "") {
+      cache = [];
+      cacheSig = "";
+      return cache;
+    }
     const lines = readFileSync(filePath, "utf8").split("\n");
     const entries = [];
     for (const line of lines) {
@@ -29,6 +47,8 @@ export function createStore({ filePath, maxEntryBytes = DEFAULT_MAX_ENTRY_BYTES 
         // malformed line (partial write): skip, never crash reads (R9)
       }
     }
+    cache = entries;
+    cacheSig = sig;
     return entries;
   }
 

@@ -95,3 +95,24 @@ import { appendFileSync } from "node:fs";
 function awaitImport() {
   return { appendFileSync };
 }
+
+// (F20) cache must not hide external file changes: a store instance opened
+// before an external append must still see the new entries.
+describe("store read cache", () => {
+  it("picks up externally appended entries", async (t) => {
+    const path = join(tmp(), "cache.jsonl");
+    const s = createStore({ filePath: path });
+    s.append({ toolCallId: "a", tool: "bash", input: {}, content: "one" });
+    assert.equal(s.count(), 1);
+    // external writer appends without touching this store instance
+    const { appendFileSync } = await import("node:fs");
+    appendFileSync(
+      path,
+      JSON.stringify({ id: "ext001", ts: 0, toolCallId: "x", tool: "bash", input: {}, content: "external", isError: false, truncated: false }) + "\n",
+      "utf8"
+    );
+    // mtime granularity can be coarse; force a signature change via size too
+    assert.equal(s.count(), 2);
+    assert.equal(s.findById("ext001").content, "external");
+  });
+});
