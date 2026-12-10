@@ -53,6 +53,12 @@
   ratios 0.02–0.25, at ~3% more projected tokens. Compare for your provider
   with `npm run compare:promotion`; flip the default only on real provider
   metrics.
+- E07: contract matrix across free-tier adapters (`npm run matrix:live`) —
+  4/6 pass, 2 inaccessible with current credentials (classified separately,
+  not contract failures). Deterministic transcript-replay benchmark
+  (`npm run bench:replay`): identical 300-turn history projects to 0.189×
+  native context with v0.2 defaults (0.610× with L1-only), protected content
+  verbatim. Paid-provider tier remains opt-in and pending.
 
 Deferred pending real-world measurement (per plan §11 — no unmeasured
 policy changes): E02 behavioral recall utilization, E04 token-estimator

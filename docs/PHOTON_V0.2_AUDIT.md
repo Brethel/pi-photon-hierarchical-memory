@@ -147,7 +147,7 @@ committed (see CHANGELOG "Unreleased"). Finding resolutions:
 | F11 | **implemented as opt-in (E06/R19)**: `promotionHysteresis` holds the newest digest-zone messages verbatim and promotes them in index-anchored batches. Replay cost model (`npm run compare:promotion`, 60 turns): batched promotion ≈ 15–22% cheaper per request across cache-read ratios 0.02–0.25, for ~3% more projected tokens. Default remains OFF — the plan requires real provider cache metrics before flipping the default; the comparison script is provider-parameterizable (`PROMO_CACHE_RATIO`). Separate follow-up identified: the L2 rolling aggregate anchor sits at the oldest chunk and alone accounts for most cache invalidation — anchoring it later is a further optimization. |
 | F12 | bounded by E05/R16 L2 manifests |
 | F13 | improved by E03 tool-family digests; generic fallback retained |
-| F14 | **largely closed**: `npm run test:live` runs the extension inside real pi 1.8.0 with a real model — capture, projection, serialization, recall verified live (E07a). Full provider matrix still pending. |
+| F14 | **largely closed**: `npm run test:live` / `npm run matrix:live` run the extension inside real pi 1.8.0 against a real model — capture, projection, serialization, recall verified per adapter. Matrix result: 4/6 free-tier adapters pass; 2 (zai) inaccessible with current credentials (429 subscription, classified separately). Extended provider matrix (incl. paid) remains opt-in and pending. |
 | F15 | accepted by design; E09 lifecycle deferred until measured need |
 | F16 | **measured (E02)**: 10/10 live trials — with the needle available only in the archive (source file deleted), the model used `memory_recall` in every trial and answered exactly in every trial; zero fabrications. Baseline cues (digest markers + rules) suffice; the `recallNudge` extra rule did not improve accuracy (also at ceiling) and increased recall traffic (~1.0 → ~1.6 calls/trial), so it stays **off by default** (`recallNudge: false`). Experiment: `npm run experiment:recall`. |
 | F17 | fixed: ephemeral sessions guarded |
@@ -156,9 +156,11 @@ committed (see CHANGELOG "Unreleased"). Finding resolutions:
 | F20 | fixed: mtime+size read cache (21 s → 46 ms at 1k turns) |
 | F21 (new, found live) | `--continue`/`--fork` created a new session file and the store keyed on the file basename orphaned the archive on resume. Fixed as **R18**: store keyed on the session root (parentSession chain); branch visibility still governed by R14. Verified live. |
 
-Remaining path to a v0.2 release candidate: E02/E04/E06/E07 (and E09 if
-justified) all require a real pi runtime and provider metrics; the mock-suite
-gates are green, and E07a (live contract smoke test, opt-in `npm run test:live`)
-passes on a free-tier model. Per plan §8, release gates that cite real
-workloads cannot be claimed from smoke runs alone; the remaining behavioral
-and calibration work builds on the E07a harness.
+Remaining path to a v0.2 release candidate: E07's paid-provider tier (cache
+counters for E06 default-flipping, end-to-end cost benchmarks) and broader
+matrix coverage. Free-tier coverage is now: live contract per adapter
+(`npm run matrix:live`), estimator calibration (`calibrate:live`), behavioral
+recall experiment (`experiment:recall`), and the deterministic transcript
+replay benchmark (`bench:replay`): on a 300-turn history, v0.2 projection
+delivers 0.189× native context (L1-only 0.610×) with protected content intact
+— replay-isolated projection numbers, not billing claims (plan §8).
