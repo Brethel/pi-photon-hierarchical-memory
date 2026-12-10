@@ -139,3 +139,70 @@ describe("budget accounting (R15)", () => {
     assert.equal(r.stats.overflow, false);
   });
 });
+
+// E06/R19: promotion hysteresis — newest digest-zone messages held verbatim.
+describe("promotion hysteresis (E06)", () => {
+  const messages = [
+    msg("assistant", "a".repeat(2000)), // 500 tok, oldest
+    msg("toolResult", "b".repeat(2000), { toolName: "bash", toolCallId: "t1" }), // 500
+    msg("assistant", "c".repeat(2000)), // 500
+    msg("toolResult", "d".repeat(2000), { toolName: "bash", toolCallId: "t2" }), // 500
+    msg("user", "recent"),
+  ];
+  const store = [
+    { id: "s1", tool: "bash", input: {}, content: "b".repeat(2000) },
+    { id: "s2", tool: "bash", input: {}, content: "d".repeat(2000) },
+  ];
+  const lookup = (id) => store.find((s) => s.toolCallId === undefined ? true : s.id === "s" + id.slice(1));
+  const base = { estimator: est, lookup: () => ({ id: "s-x", tool: "bash", input: {}, content: "stored" }) };
+  const cfgHold = {
+    ...cfg,
+    keepRecentTokens: 10,
+    toolContextTokens: 10,
+    promotionHysteresis: true,
+    promotionHoldMessages: 2,
+  };
+
+  it("holds the newest digest-zone messages verbatim", () => {
+    const { messages: out } = projectMessages(messages, { ...base, config: cfgHold });
+    // messages.length - 1 is the user (verbatim window); digest zone is 0..3.
+    // hold=2 → indices 2,3 held verbatim; 0,1 promoted.
+    assert.ok(out[0].text.includes("⟨photon:digest"));
+    assert.ok(out[1].text.includes("⟨photon:digest"));
+    assert.equal(out[2].text, "c".repeat(2000));
+    assert.equal(out[3].text, "d".repeat(2000));
+  });
+
+  it("held messages promote in a batch once they age past the hold", () => {
+    const grown = [
+      ...messages,
+      msg("user", "u".repeat(2000)), // pushes window: index 2,3 now beyond hold
+      msg("user", "v".repeat(2000)),
+    ];
+    const { messages: out } = projectMessages(grown, { ...base, config: cfgHold });
+    // hold covers the newest 2 digest-zone messages only; 2,3 promoted now
+    assert.ok(out[2].text.includes("⟨photon:digest"));
+    assert.ok(out[3].text.includes("⟨photon:digest"));
+  });
+
+  it("hysteresis off digests immediately", () => {
+    const { messages: out } = projectMessages(messages, { ...base, config: { ...cfg, keepRecentTokens: 10, toolContextTokens: 10 } });
+    assert.ok(out[2].text.includes("⟨photon:digest"));
+    assert.ok(out[3].text.includes("⟨photon:digest"));
+  });
+});
+
+// R19: the hold boundary moves in whole batches, not per message.
+describe("promotion hysteresis batching (R19)", () => {
+  it("boundary is anchored to index multiples", () => {
+    const mk = (n) => Array.from({ length: n }, (_, i) => msg("assistant", `${"x".repeat(40)}${i}`));
+    const cfgH = { ...cfg, keepRecentTokens: 10, promotionHysteresis: true, promotionHoldMessages: 4 };
+    // verbatimStart = messages.length - 1 (only "recent" user in window)
+    const msgs = [...mk(9), msg("user", "recent")]; // verbatimStart=9 → boundary floor(5/4)*4=4
+    const { messages: out } = projectMessages(msgs, { estimator: est, config: cfgH, lookup: () => null });
+    const digestedAt = out.map((m) => m.text.includes("⟨photon:digest"));
+    // indices 0-3 digested, 4-8 held verbatim
+    assert.ok(digestedAt.slice(0, 4).every(Boolean));
+    assert.ok(digestedAt.slice(4).every((v) => !v));
+  });
+});

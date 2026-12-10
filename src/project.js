@@ -47,6 +47,15 @@ export function projectMessages(messages, { estimator = estimateTokens, config, 
     return { messages: out, stats };
   }
 
+  // E06: promotion hysteresis — digest-zone messages newer than the batch
+  // boundary are held verbatim; the boundary is anchored to absolute index
+  // multiples of `promotionHoldMessages`, so promotions happen in true batches
+  // (a per-turn boundary would degenerate to batches of one). Any digest text
+  // change invalidates the provider's cached suffix at that message; batching
+  // amortizes the invalidation. Off by default (measure first).
+  const hold = config.promotionHysteresis ? Math.max(0, config.promotionHoldMessages) : 0;
+  const holdFrom = hold > 0 ? Math.max(0, Math.floor((zones.verbatimStart - hold) / hold) * hold) : zones.verbatimStart;
+
   // Older tool results (newest-first within digest zone) share a verbatim
   // budget of toolContextTokens; beyond it they are digested. A result whose
   // original is NOT in the store is never digested (R13, audit F06/C06): a
@@ -56,6 +65,7 @@ export function projectMessages(messages, { estimator = estimateTokens, config, 
   for (let i = zones.verbatimStart - 1; i >= 0; i--) {
     const m = out[i];
     if (m.role !== "toolResult") continue;
+    if (config.promotionHysteresis && i >= holdFrom) continue; // held for batch promotion
     const cost = estimator(m.text);
     if (toolBudget >= cost) {
       toolBudget -= cost;
@@ -83,6 +93,7 @@ export function projectMessages(messages, { estimator = estimateTokens, config, 
   for (let i = 0; i < zones.verbatimStart; i++) {
     const m = out[i];
     if (m.role === "toolResult" || m.role === "user") continue;
+    if (config.promotionHysteresis && i >= holdFrom) continue; // held for batch promotion
     // already an L2 manifest — never re-digest (idempotent projection, R16)
     if (typeof m.text === "string" && m.text.startsWith("⟨photon:manifest")) continue;
     m.text = digestAssistantMessage(m.text, { maxTokens: config.digestMaxTokens, estimator });

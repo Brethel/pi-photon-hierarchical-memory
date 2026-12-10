@@ -47,6 +47,12 @@
   the first match instead of head-capped — a needle deep inside a large entry
   is now findable via `memory_recall({query})` (previously the model could
   search and still fail to find it).
+- E06/R19: optional promotion hysteresis (`promotionHysteresis`, default off)
+  — newest digest-zone messages held verbatim and promoted in index-anchored
+  batches. Replay cost model: ≈15–22% cheaper per request for cache-read
+  ratios 0.02–0.25, at ~3% more projected tokens. Compare for your provider
+  with `npm run compare:promotion`; flip the default only on real provider
+  metrics.
 
 Deferred pending real-world measurement (per plan §11 — no unmeasured
 policy changes): E02 behavioral recall utilization, E04 token-estimator

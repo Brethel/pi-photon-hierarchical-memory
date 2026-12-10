@@ -31,3 +31,10 @@ Feature: Structure preservation (R4)
     When the context is projected
     Then the image part is byte-identical
     And the text part either stays verbatim or is digested lossily
+
+  Scenario: Promotion hysteresis batches verbatim→digest transitions (R19)
+    Given promotionHysteresis enabled with promotionHoldMessages 4
+    And a history whose digest zone crosses the hold boundary
+    When the context is projected
+    Then the newest digest-zone messages up to the boundary stay verbatim
+    And the boundary moves only in whole batches as history grows

@@ -76,6 +76,14 @@ and is covered by unit tests in `tests/unit/` and the integration test in
   of their ancestors. Cross-branch visibility remains governed by R14
   ancestry filtering. (Feature: `store-safety.feature`)
 
+- **R19 — Promotion hysteresis (E06).** When `promotionHysteresis` is
+  enabled, digest-zone messages newer than a batch boundary SHALL be held
+  verbatim and promoted in whole batches of `promotionHoldMessages`; the
+  boundary SHALL be anchored to absolute message index multiples so batches
+  are deterministic and stable as history appends. Default is OFF: enabling
+  SHALL follow a measured provider cache trade-off
+  (`npm run compare:promotion`). (Feature: `structure-preservation.feature`)
+
 - **R15 — Truthful budgets (C07).** Budgets (keepRecentTokens,
   toolContextTokens, maxProjectedTokens) SHALL be treated as targets, never
   unconditional hard caps. Protected content (user instructions per R11,

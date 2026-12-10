@@ -19,14 +19,19 @@ export const DEFAULT_CONFIG = {
   maxProjectedTokens: null, // optional projected-context target; overflow reported, never silently weakened (R15)
   l2: true, // R16: collapse old digests into bounded chunk manifests
   recallNudge: false, // E02: extra recall-before-answering rule (experimental)
+  // E06: batch promotion of newly-aging messages. Default off — enable only
+  // after measuring the cache trade-off for your provider
+  // (npm run compare:promotion).
+  promotionHysteresis: false,
+  promotionHoldMessages: 4, // newest digest-zone messages held verbatim before batch promotion
   l2ChunkMessages: 20, // messages per L2 manifest chunk
   l2MaxManifests: 8, // manifest cap; older chunks merge into one aggregate line
   enabled: true,
 };
 
-const BUDGET_KEYS = ["keepRecentTokens", "toolContextTokens", "chunkTokens", "digestMaxTokens", "retrievalChars", "maxStoreEntryBytes", "l2ChunkMessages", "l2MaxManifests"];
+const BUDGET_KEYS = ["keepRecentTokens", "toolContextTokens", "chunkTokens", "digestMaxTokens", "retrievalChars", "maxStoreEntryBytes", "l2ChunkMessages", "l2MaxManifests", "promotionHoldMessages"];
 const OPTIONAL_BUDGET_KEYS = ["maxProjectedTokens"]; // null = disabled
-const BOOL_KEYS = ["enabled", "l2", "recallNudge"];
+const BOOL_KEYS = ["enabled", "l2", "recallNudge", "promotionHysteresis"];
 const STRING_KEYS = ["digestModel"];
 const ALL_KEYS = [...BUDGET_KEYS, ...OPTIONAL_BUDGET_KEYS, ...BOOL_KEYS, ...STRING_KEYS];
 
