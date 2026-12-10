@@ -41,7 +41,7 @@ export function recall(store, params = {}, { retrievalChars = DEFAULT_RETRIEVAL_
   if (query && query.length > MAX_QUERY_CHARS) throw new Error(`recall: query too long (max ${MAX_QUERY_CHARS} chars)`);
   if (!Number.isInteger(offset) || offset < 0) throw new Error("recall: offset must be a non-negative integer");
   if (!Number.isInteger(limit) || limit < 1) throw new Error("recall: limit must be a positive integer");
-  if (!id && !query) throw new Error("recall: provide id or query");
+  if (!id && !query) throw new Error('recall: provide id or query, e.g. memory_recall({"query":"<text to search>"}) or memory_recall({"id":"<digest id>"})');
 
   if (id) {
     const entry = store.findById(id);

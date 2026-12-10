@@ -147,15 +147,18 @@ committed (see CHANGELOG "Unreleased"). Finding resolutions:
 | F11 | accepted; promotion hysteresis deferred to E06 (needs measured cache metrics) |
 | F12 | bounded by E05/R16 L2 manifests |
 | F13 | improved by E03 tool-family digests; generic fallback retained |
-| F14 | still open — mock harness only; E07 real-contract tests pending |
+| F14 | **largely closed**: `npm run test:live` runs the extension inside real pi 1.8.0 with a real model — capture, projection, serialization, recall verified live (E07a). Full provider matrix still pending. |
 | F15 | accepted by design; E09 lifecycle deferred until measured need |
 | F16 | still open — behavioral recall test (E02) pending real harness |
 | F17 | fixed: ephemeral sessions guarded |
 | F18 | fixed with F02 (R12) |
 | F19 | fixed: dead knobs removed (R15) |
 | F20 | fixed: mtime+size read cache (21 s → 46 ms at 1k turns) |
+| F21 (new, found live) | `--continue`/`--fork` created a new session file and the store keyed on the file basename orphaned the archive on resume. Fixed as **R18**: store keyed on the session root (parentSession chain); branch visibility still governed by R14. Verified live. |
 
 Remaining path to a v0.2 release candidate: E02/E04/E06/E07 (and E09 if
 justified) all require a real pi runtime and provider metrics; the mock-suite
-gates are green. Per plan §8, release gates that cite real workloads cannot
-be claimed from mock runs.
+gates are green, and E07a (live contract smoke test, opt-in `npm run test:live`)
+passes on a free-tier model. Per plan §8, release gates that cite real
+workloads cannot be claimed from smoke runs alone; the remaining behavioral
+and calibration work builds on the E07a harness.

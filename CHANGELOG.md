@@ -31,6 +31,14 @@
 - E08/R17: native compaction cooperation — archive route announced on
   `session_compact`; compaction never cancelled or replaced; summaries never
   captured.
+- E07a: live contract smoke test (`npm run test:live`, opt-in) — the
+  extension runs inside real pi 1.8.0 with a real model; capture,
+  serialization, and recall verified end to end.
+- R18: store keyed on the session ROOT (parentSession chain) — `--continue`
+  and `--fork` no longer orphan the archive (defect found and fixed live
+  during E07a).
+- `typebox` added to dependencies (tool-parameter schema now enforced in all
+  environments; empty recall calls rejected at schema level).
 
 Deferred pending real-world measurement (per plan §11 — no unmeasured
 policy changes): E02 behavioral recall utilization, E04 token-estimator

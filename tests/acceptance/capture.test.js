@@ -110,3 +110,33 @@ describe("capture.feature — R13 restrictive permissions", () => {
     assert.equal(fileMode, 0o600);
   });
 });
+
+// R18: store keyed on the session ROOT, so resume/fork keeps the archive.
+describe("capture.feature — R18 session-root store key", () => {
+  it("continued session uses the root session's store", async () => {
+    const { writeFileSync, mkdirSync, readFileSync, existsSync } = await import("node:fs");
+    const { createMockPi, createMockContext } = await import("../helpers/mock-pi.js");
+    const photonHierarchicalMemory = (await import("../../src/index.js")).default;
+    const rootDir = makeSessionDir();
+    mkdirSync(rootDir, { recursive: true });
+    const rootFile = join(rootDir, "root-session.jsonl");
+    writeFileSync(rootFile, JSON.stringify({ type: "session", version: 3, id: "root" }) + "\n");
+    const childFile = join(rootDir, "child-session.jsonl");
+    writeFileSync(childFile, JSON.stringify({ type: "session", version: 3, id: "child", parentSession: rootFile }) + "\n");
+
+    const harness = createMockPi();
+    photonHierarchicalMemory(harness.pi);
+    // session B (continued): header points at session A
+    const ctx = createMockContext({ sessionDir: rootDir, sessionFile: childFile });
+    await harness.pi.fire("session_start", {}, ctx);
+    await harness.pi.fire(
+      "tool_result",
+      { toolCallId: "t1", toolName: "bash", input: {}, content: [{ type: "text", text: "resumed capture" }], isError: false },
+      ctx
+    );
+    // store keyed by root, in the root's directory
+    const storeFile = join(rootDir, "photon-memory", "root-session.jsonl");
+    assert.ok(existsSync(storeFile), "store keyed by session root");
+    assert.ok(readFileSync(storeFile, "utf8").includes("resumed capture"));
+  });
+});

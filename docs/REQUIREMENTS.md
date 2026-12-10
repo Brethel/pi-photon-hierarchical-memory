@@ -70,6 +70,12 @@ and is covered by unit tests in `tests/unit/` and the integration test in
   `memory_recall({query})`. Compaction summaries SHALL NOT be captured as
   tool results. (Feature: `store-safety.feature`)
 
+- **R18 — Session-root store key (E07a).** The store SHALL be keyed on the
+  session ROOT (the `parentSession` chain), not the current session file, so
+  that resumed (`--continue`) and forked sessions keep and share the archive
+  of their ancestors. Cross-branch visibility remains governed by R14
+  ancestry filtering. (Feature: `store-safety.feature`)
+
 - **R15 — Truthful budgets (C07).** Budgets (keepRecentTokens,
   toolContextTokens, maxProjectedTokens) SHALL be treated as targets, never
   unconditional hard caps. Protected content (user instructions per R11,

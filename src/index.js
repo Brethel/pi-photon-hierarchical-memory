@@ -2,8 +2,8 @@
 // Events used: tool_result (capture, R1), context (projection, R2–R4),
 // before_agent_start (anti-fabrication rules, R6), session_start (config,
 // R7), registerCommand photon-stats (R8), registerTool memory_recall (R5).
-import { existsSync } from "node:fs";
-import { join, basename } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join, basename, resolve, dirname } from "node:path";
 // typebox ships with pi; absent in bare test environments → plain fallback schema.
 // shortcut: fallback schema skips typebox validation, upgrade by installing typebox.
 let Type = null;
@@ -49,13 +49,30 @@ export default function photonHierarchicalMemory(pi) {
     };
   }
 
+  // Follow the parentSession chain to the session root (audit F06 follow-up,
+  // found live in E07a: pi --continue/--fork creates a new session file, and
+  // keying the store on the file basename orphaned the archive on resume).
+  function rootSessionFile(ctx) {
+    let p = ctx.sessionManager.getSessionFile();
+    for (let i = 0; i < 16 && p; i++) {
+      try {
+        const header = JSON.parse(readFileSync(p, "utf8").split("\n", 1)[0]);
+        if (!header.parentSession) break;
+        p = resolve(header.parentSession);
+      } catch {
+        break; // unreadable header: use what we have
+      }
+    }
+    return p;
+  }
+
   // Returns the store, or null for ephemeral sessions (no session file on
   // disk → nothing to key capture on; audit F17).
   function ensureStore(ctx) {
     if (store) return store;
-    const sessionFile = ctx.sessionManager.getSessionFile();
+    const sessionFile = rootSessionFile(ctx);
     if (!sessionFile) return null;
-    const sessionDir = ctx.sessionManager.getSessionDir();
+    const sessionDir = dirname(sessionFile); // root's dir: store follows the root
     const sessionId = basename(sessionFile).replace(/\.jsonl$/, "");
     store = createStore({
       filePath: join(sessionDir, "photon-memory", `${sessionId}.jsonl`),
@@ -184,12 +201,15 @@ export default function photonHierarchicalMemory(pi) {
       "Use memory_recall when you need exact values from a ⟨photon:digest⟩ marker; never quote the digest as the original.",
     ],
     parameters: Type
-      ? Type.Object({
-          id: Type.Optional(Type.String({ description: "Store id from a digest marker" })),
-          query: Type.Optional(Type.String({ description: "Literal substring to search the store" })),
-          offset: Type.Optional(Type.Integer({ description: "Start position for id recall (pagination)" })),
-          limit: Type.Optional(Type.Integer({ description: "Max chars to return per page" })),
-        })
+      ? Type.Object(
+          {
+            id: Type.Optional(Type.String({ description: "Store id from a digest marker" })),
+            query: Type.Optional(Type.String({ description: "Literal substring to search the store" })),
+            offset: Type.Optional(Type.Integer({ description: "Start position for id recall (pagination)" })),
+            limit: Type.Optional(Type.Integer({ description: "Max chars to return per page" })),
+          },
+          { minProperties: 1 } // schema-level: an empty call is rejected before execute
+        )
       : { type: "object", properties: {} }, // schema enforced in execute() either way
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const s = ensureStore(ctx);

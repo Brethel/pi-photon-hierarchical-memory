@@ -46,3 +46,9 @@ Feature: Store safety (R9)
     Then Photon does not cancel or replace the compaction
     And a notice states the archive is retained and query recall still works
     And the compaction summary is never captured as a tool result
+
+  Scenario: Resumed or forked session keeps its archive (R18)
+    Given a session whose header points to a parent session with captured entries
+    When the extension captures or recalls in the resumed session
+    Then the store used is the one keyed by the session root
+    And entries from the parent session are visible
