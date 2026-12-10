@@ -125,6 +125,9 @@ export function createStore({ filePath, maxEntryBytes = DEFAULT_MAX_ENTRY_BYTES 
     // ancestry: optional Set of entry ids on the active branch. Records with a
     // leafId outside it are from abandoned branches and are excluded (R14);
     // legacy records without leafId are always included.
+    // Oversized hits are excerpted AROUND THE FIRST MATCH, not head-capped:
+    // a needle at line 150 of a 10k-char entry must be findable via search
+    // (E02 behavioral finding: head-caps hide the needle).
     search(query, { limit = 20, maxChars = Infinity, ancestry } = {}) {
       if (typeof query !== "string" || query.length === 0) return [];
       const needle = query.toLowerCase();
@@ -134,7 +137,17 @@ export function createStore({ filePath, maxEntryBytes = DEFAULT_MAX_ENTRY_BYTES 
         const e = all[i];
         if (e.leafId && ancestry && !ancestry.has(e.leafId)) continue;
         if (e.content.toLowerCase().includes(needle)) {
-          hits.push(maxChars < Infinity ? { ...e, content: e.content.slice(0, maxChars) } : e);
+          if (maxChars < Infinity && e.content.length > maxChars) {
+            const at = e.content.toLowerCase().indexOf(needle);
+            const start = Math.max(0, at - Math.floor(maxChars / 4));
+            const excerpt =
+              (start > 0 ? "…" : "") +
+              e.content.slice(start, start + maxChars) +
+              (start + maxChars < e.content.length ? "…" : "");
+            hits.push({ ...e, content: excerpt, excerpted: true });
+          } else {
+            hits.push(e);
+          }
         }
       }
       return hits;

@@ -73,13 +73,13 @@ export function recall(store, params = {}, { retrievalChars = DEFAULT_RETRIEVAL_
     return { text: `photon-memory: no match for query "${query.slice(0, 80)}".`, meta: { query, found: false, retrievalComplete: true } };
   }
   const blocks = hits.map((e) => {
-    const complete = !e.truncated && e.content.length <= limit;
+    const complete = !e.truncated && !e.excerpted && e.content.length <= limit;
     return [
-      `— id:"${e.id}" tool:${e.tool}${e.isError ? " [error]" : ""} (verbatim${complete ? "" : ", capped — recall by id for the rest"}):`,
+      `— id:"${e.id}" tool:${e.tool}${e.isError ? " [error]" : ""} (${e.excerpted ? "excerpt around first match" : "verbatim"}${complete ? "" : " — recall by id for the full text"}):`,
       e.content,
     ].join("\n");
   });
-  const retrievalComplete = hits.length < 20 && hits.every((e) => !e.truncated && e.content.length <= limit);
+  const retrievalComplete = hits.length < 20 && hits.every((e) => !e.truncated && !e.excerpted && e.content.length <= limit);
   const text = [
     `photon-memory: matches for "${query.slice(0, 80)}", newest first, verbatim${retrievalComplete ? "" : " (capped)"}`,
     ...blocks,

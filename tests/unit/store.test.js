@@ -67,11 +67,13 @@ describe("createStore lookup and search", () => {
     assert.equal(s.search("exit code", { limit: 1 }).length, 1);
   });
 
-  it("search caps per-entry chars", () => {
+  it("search caps per-entry chars (excerpt around match)", () => {
     const s = createStore({ filePath: join(tmp(), "s.jsonl") });
     s.append({ toolCallId: "big", tool: "read", input: {}, content: "match " + "y".repeat(4000) });
     const [hit] = s.search("match", { maxChars: 50 });
-    assert.ok(hit.content.length <= 50);
+    assert.ok(hit.content.length <= 52);
+    assert.ok(hit.content.includes("match"));
+    assert.ok(hit.excerpted);
   });
 
   it("search returns empty for no matches", () => {
@@ -114,5 +116,29 @@ describe("store read cache", () => {
     // mtime granularity can be coarse; force a signature change via size too
     assert.equal(s.count(), 2);
     assert.equal(s.findById("ext001").content, "external");
+  });
+});
+
+// E02 finding: search excerpts around the needle, never head-capped.
+describe("search excerpting", () => {
+  it("oversized hit shows a window around the first match", () => {
+    const path = join(tmp(), "ex.jsonl");
+    const s = createStore({ filePath: path });
+    const content = "head ".repeat(200) + "NEEDLE-VALUE " + "tail ".repeat(200);
+    s.append({ toolCallId: "a", tool: "bash", input: {}, content });
+    const [hit] = s.search("NEEDLE-VALUE", { maxChars: 100 });
+    assert.ok(hit.excerpted, "flagged as excerpt");
+    assert.ok(hit.content.includes("NEEDLE-VALUE"), "needle visible in excerpt");
+    assert.ok(hit.content.length <= 102);
+    assert.ok(hit.content.startsWith("…"));
+    assert.ok(hit.content.endsWith("…"));
+  });
+
+  it("small hits stay verbatim", () => {
+    const s = createStore({ filePath: join(tmp(), "ex2.jsonl") });
+    s.append({ toolCallId: "a", tool: "bash", input: {}, content: "small NEEDLE output" });
+    const [hit] = s.search("NEEDLE", { maxChars: 100 });
+    assert.ok(!hit.excerpted);
+    assert.equal(hit.content, "small NEEDLE output");
   });
 });

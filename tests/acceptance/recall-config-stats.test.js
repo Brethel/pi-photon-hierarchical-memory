@@ -202,3 +202,33 @@ describe("stats.feature — E01 json accounting", () => {
     assert.ok(!json.includes("x".repeat(50)));
   });
 });
+
+// E02: optional recall nudge rule, gated by config.
+describe("anti-fabrication.feature — E02 recallNudge cue", () => {
+  async function wiredHarness(configJson) {
+    const { createMockPi, createMockContext } = await import("../helpers/mock-pi.js");
+    const photonHierarchicalMemory = (await import("../../src/index.js")).default;
+    const harness = createMockPi();
+    photonHierarchicalMemory(harness.pi);
+    const { mkdirSync, writeFileSync } = await import("node:fs");
+    mkdirSync(join(harness.sessionDir, ".pi"), { recursive: true });
+    writeFileSync(join(harness.sessionDir, ".pi", "photon-memory.json"), configJson);
+    const ctx = createMockContext({ sessionDir: harness.sessionDir, sessionFile: harness.sessionFile });
+    await harness.pi.fire("session_start", {}, ctx);
+    return { harness, ctx };
+  }
+
+  it("recallNudge true adds the recall-before-answering rule", async () => {
+    const { harness, ctx } = await wiredHarness(JSON.stringify({ recallNudge: true }));
+    const r = await harness.pi.fire("before_agent_start", { systemPrompt: "BASE" }, ctx);
+    assert.ok(r.systemPrompt.includes("call memory_recall first"));
+    assert.ok(r.systemPrompt.includes("digest marker"));
+  });
+
+  it("recallNudge false (default) keeps the base rules only", async () => {
+    const { harness, ctx } = await wiredHarness(JSON.stringify({}));
+    const r = await harness.pi.fire("before_agent_start", { systemPrompt: "BASE" }, ctx);
+    assert.ok(r.systemPrompt.includes("memory_recall first"));
+    assert.ok(!r.systemPrompt.includes("recall-before-answering") && !r.systemPrompt.includes("may come from older"));
+  });
+});

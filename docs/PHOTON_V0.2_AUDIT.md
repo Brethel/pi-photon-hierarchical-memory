@@ -149,7 +149,7 @@ committed (see CHANGELOG "Unreleased"). Finding resolutions:
 | F13 | improved by E03 tool-family digests; generic fallback retained |
 | F14 | **largely closed**: `npm run test:live` runs the extension inside real pi 1.8.0 with a real model — capture, projection, serialization, recall verified live (E07a). Full provider matrix still pending. |
 | F15 | accepted by design; E09 lifecycle deferred until measured need |
-| F16 | still open — behavioral recall test (E02) pending real harness |
+| F16 | **measured (E02)**: 10/10 live trials — with the needle available only in the archive (source file deleted), the model used `memory_recall` in every trial and answered exactly in every trial; zero fabrications. Baseline cues (digest markers + rules) suffice; the `recallNudge` extra rule did not improve accuracy (also at ceiling) and increased recall traffic (~1.0 → ~1.6 calls/trial), so it stays **off by default** (`recallNudge: false`). Experiment: `npm run experiment:recall`. |
 | F17 | fixed: ephemeral sessions guarded |
 | F18 | fixed with F02 (R12) |
 | F19 | fixed: dead knobs removed (R15) |

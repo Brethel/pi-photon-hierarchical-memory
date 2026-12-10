@@ -39,6 +39,14 @@
   during E07a).
 - `typebox` added to dependencies (tool-parameter schema now enforced in all
   environments; empty recall calls rejected at schema level).
+- E02 measured: live behavioral experiment (10 trials, opt-in
+  `npm run experiment:recall`) — required-recall success 100%, zero
+  fabrications; the experimental `recallNudge` rule (off by default) showed no
+  accuracy benefit and more recall traffic.
+- Search-excerpt fix (E02 finding): oversized query hits are excerpted around
+  the first match instead of head-capped — a needle deep inside a large entry
+  is now findable via `memory_recall({query})` (previously the model could
+  search and still fail to find it).
 
 Deferred pending real-world measurement (per plan §11 — no unmeasured
 policy changes): E02 behavioral recall utilization, E04 token-estimator

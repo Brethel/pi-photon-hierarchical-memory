@@ -28,6 +28,12 @@ const RULES = [
   "Never quote a digest as if you had seen the full original.",
 ].join("\n");
 
+// E02 cue candidate: one extra rule nudging recall before answering exact-value
+// questions about older output. Off by default — enable only if the behavioral
+// experiment shows it improves required recall without recall spam.
+const NUDGE_RULE =
+  "When a question asks for an exact value that may come from older, digested output, call memory_recall first (id from the digest marker, or query search) before answering.";
+
 export default function photonHierarchicalMemory(pi) {
   let config = { ...DEFAULT_CONFIG };
   let store = null;
@@ -168,8 +174,9 @@ export default function photonHierarchicalMemory(pi) {
   // R6: anti-fabrication rules appended once per run.
   pi.on("before_agent_start", (event) => {
     if (!config.enabled) return undefined;
-    if (event.systemPrompt.includes(RULES)) return undefined; // idempotent
-    return { systemPrompt: `${event.systemPrompt}\n\n${RULES}` };
+    const rules = config.recallNudge ? `${RULES}\n${NUDGE_RULE}` : RULES;
+    if (event.systemPrompt.includes(rules)) return undefined; // idempotent
+    return { systemPrompt: `${event.systemPrompt}\n\n${rules}` };
   });
 
   // R17: cooperate with native compaction — never cancel or replace it;
