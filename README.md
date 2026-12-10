@@ -94,7 +94,7 @@ Deeper background: [`docs/PLAN.md`](docs/PLAN.md) maps every PHOTON finding to i
 
 ## Status
 
-Phase 1 (MVP, heuristic digests) is done; v0.2 correctness gates (C01–C08 of the plan) are implemented and audited. Planned: deterministic L2 hierarchy, cache-aware promotion, and compaction integration so pi's own `/compact` reuses the store. Known limits: token estimation is `chars/4`; recall behavioral utilization is untested; all contract tests run through a mock pi harness, not yet the real provider matrix.
+Phase 1 (MVP, heuristic digests) is done; v0.2 correctness gates (C01–C08 of the plan) are implemented and audited. Live contract smoke tests run the extension inside real pi (`npm run test:live`, `npm run calibrate:live`, opt-in). Planned: cache-aware promotion, recall-behavior tuning, and broader provider matrix. Known limit: token estimation is `chars/4` — measured on one free-tier provider it under-counts real tokens by ~1.3–2.2× on code-like content (budget targets hold ≈0.7× their nominal size), so treat budget knobs as approximations and recalibrate per provider (see `tests/live/calibrate-estimator.mjs`).
 
 ## License
 

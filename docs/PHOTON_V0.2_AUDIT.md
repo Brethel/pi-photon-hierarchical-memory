@@ -137,13 +137,13 @@ committed (see CHANGELOG "Unreleased"). Finding resolutions:
 |---|---|
 | F01 | R11: user messages always verbatim (C01) |
 | F02/F18 | R12: completeness labels + bounded paginated recall (C02) |
-| F03 | C03 fixtures; residual real-serializer check deferred to E07 |
+| F03 | **closed by E07a**: real-serializer failure actually occurred during calibration (tool result orphaned after assistant, provider 400) — root cause was the adapter reading a nonexistent `toolCallIds` field; fixed to derive ids from real `toolCall` content blocks. Regression-tested; live calibration now passes. |
 | F04 | R14: branch-tip recording + active-ancestry search (C04) |
 | F05 | R10: internal recall results never captured (C05) |
 | F06/F08 | R13: fail-safe projection, restrictive permissions, fail-open handlers (C06) |
 | F07/F19 | R15: targets + overflow reporting; dead knobs removed (C07) |
 | F09 | README corrected (C08) |
-| F10 | estimator unchanged; calibration deferred to E04 (needs provider data) |
+| F10 | **measured** (E04): chars/4 under-estimates real tokens ~1.3–2.2× on code-like content (mean ratio ≈ 0.74) on a free-tier provider; documented as conservative safety margin in the estimator + README. Recalibration script shipped (`npm run calibrate:live`). |
 | F11 | accepted; promotion hysteresis deferred to E06 (needs measured cache metrics) |
 | F12 | bounded by E05/R16 L2 manifests |
 | F13 | improved by E03 tool-family digests; generic fallback retained |

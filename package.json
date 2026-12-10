@@ -25,7 +25,8 @@
     "test:unit": "node --test tests/unit/",
     "test:integration": "node --test tests/integration/",
     "build": "npm test && npm pack",
-    "test:live": "node tests/live/live-contract.mjs"
+    "test:live": "node tests/live/live-contract.mjs",
+    "calibrate:live": "node tests/live/calibrate-estimator.mjs"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",

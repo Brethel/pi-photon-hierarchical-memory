@@ -2,6 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { l2Collapse } from "../../src/l2.js";
+import * as adapterModule from "../../src/adapter.js";
 
 const cfg = { l2: true, l2ChunkMessages: 4, l2MaxManifests: 2 };
 
@@ -126,3 +127,45 @@ describe("l2Collapse — safety (R16)", () => {
     assert.deepEqual(r.keptIndices, views.map((_, i) => i));
   });
 });
+
+// Regression (E07a live): real pi assistant messages carry tool calls as
+// content blocks (type "toolCall"), not a top-level toolCallIds field. The
+// adapter must derive the ids from blocks or L2 orphans the tool results.
+describe("l2Collapse — real-shape assistant messages", () => {
+  it("pairs survive when tool calls live in content blocks", () => {
+    const views = [];
+    for (let i = 0; i < 6; i++) {
+      views.push({
+        role: "assistant",
+        text: `⟨photon:digest⟩ assistant — reduced: step ${i}`,
+        // real shape: no top-level toolCallIds, tool calls in content
+        content: [{ type: "toolCall", id: `call-${i}`, name: "read", arguments: {} }],
+      });
+      views.push(digestView(`id${i}aa`, "toolResult", { toolCallId: `call-${i}`, toolName: "read", isError: false }));
+    }
+    // build views through the real adapter to mirror the live path
+    const piMessages = views.map((v) => ({
+      role: v.role,
+      content: v.role === "assistant"
+        ? [{ type: "text", text: "old" }, { type: "toolCall", id: v.content[0].id, name: "read", arguments: {} }]
+        : [{ type: "text", text: v.text }],
+      toolCallId: v.toolCallId,
+      isError: v.isError ?? false,
+    }));
+    const { views: realViews } = adapterModule.toView(piMessages);
+    // overwrite text with the digested marker (as L1 projection would have)
+    for (let i = 0; i < realViews.length; i++) {
+      if (realViews[i].role === "assistant") realViews[i].text = `⟨photon:digest⟩ assistant — reduced: step ${Math.floor(i / 2)}`;
+      else realViews[i].text = views[i].text;
+    }
+    const r = l2Collapse(realViews, cfg);
+    const out = r.keptIndices.map((i) => realViews[i]);
+    for (const v of out) {
+      if (v.role === "toolResult") {
+        const caller = out.find((o) => o.role === "assistant" && (o.toolCallIds ?? []).includes(v.toolCallId));
+        assert.ok(caller, `orphaned toolResult ${v.toolCallId}`);
+      }
+    }
+  });
+});
+

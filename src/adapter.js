@@ -12,7 +12,13 @@ export function toView(piMessages) {
       text: textParts.map((p) => p.text).join("\n"),
       toolName: m.toolName,
       toolCallId: m.toolCallId,
-      toolCallIds: m.toolCallIds,
+      // real pi assistant messages carry tool calls as content blocks
+      // (type "toolCall", field id); the top-level toolCallIds field is the
+      // mock/legacy shape. Pairing (L2 groups) depends on this being right.
+      toolCallIds:
+        Array.isArray(m.content) && m.content.some((p) => p?.type === "toolCall")
+          ? m.content.filter((p) => p?.type === "toolCall").map((p) => p.id)
+          : m.toolCallIds,
       isError: Boolean(m.isError),
     };
   });
