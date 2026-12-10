@@ -6,7 +6,7 @@
 
 [![pi.dev](https://img.shields.io/badge/pi.dev-extension-8A2BE2)](https://pi.dev)
 [![Tests](https://img.shields.io/badge/tests-node--test%20suites%20passing-2EA44F)](package.json)
-[![BDD](https://img.shields.io/badge/spec-9%20feature%20files-00599C)](tests/features/)
+[![BDD](https://img.shields.io/badge/spec-10%20feature%20files-00599C)](tests/features/)
 [![License: BSD 3-Clause](https://img.shields.io/badge/license-BSD_3--Clause-blue)](LICENSE)
 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20the%20project-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/brethel)
@@ -85,7 +85,7 @@ Check the accounting anytime with `/photon-stats`.
 
 Built on a strict pipeline — requirements → BDD acceptance tests → unit tests → code → integration test:
 
-- Gherkin feature files (`tests/features/`), R1–R15 traced in `docs/REQUIREMENTS.md`
+- Gherkin feature files (`tests/features/`), R1–R19 traced in `docs/REQUIREMENTS.md`
 - BDD acceptance, unit, and integration suites run with `node --test` via `npm test` — run them yourself; counts live in the suite, not in badges
 - Store reads tolerate malformed lines; input validated at every trust boundary; project config never read from untrusted projects
 - The full findings register (v0.2 audit) lives in [`docs/PHOTON_V0.2_AUDIT.md`](docs/PHOTON_V0.2_AUDIT.md)

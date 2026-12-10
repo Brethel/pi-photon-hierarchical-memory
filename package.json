@@ -1,6 +1,6 @@
 {
   "name": "pi-photon-hierarchical-memory",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "pi.dev extension: hierarchical memory shrinking for agent context (PHOTON-inspired)",
   "type": "module",
   "private": true,

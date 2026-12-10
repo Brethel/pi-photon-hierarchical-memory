@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased (v0.2 work, per docs/PHOTON_V0.2_PLAN.md)
+## 0.2.0 — correctness first, measurable efficiency second
+
+Correctness gates C01–C08 and enhancements E01–E08 of the v0.2 plan
+(docs/PHOTON_V0.2_PLAN.md), validated by the Phase 0 audit
+(docs/PHOTON_V0.2_AUDIT.md) and live pi harness tests. Requirements R1–R19.
 
 - F20: store read cache — projection at 1000 turns down from ~21 s to ~46 ms.
 - F17: ephemeral sessions (no session file) no longer crash capture; they are
@@ -58,13 +62,12 @@
   not contract failures). Deterministic transcript-replay benchmark
   (`npm run bench:replay`): identical 300-turn history projects to 0.189×
   native context with v0.2 defaults (0.610× with L1-only), protected content
-  verbatim. Paid-provider tier remains opt-in and pending.
+  verbatim.
 
 Deferred pending real-world measurement (per plan §11 — no unmeasured
-policy changes): E02 behavioral recall utilization, E04 token-estimator
-calibration, E06 cache-aware promotion hysteresis, E07 real pi/provider
-contract tests and benchmarks, E09 archive indexing (superseded by the F20
-read cache; revisit only if measured costs justify).
+policy changes): paid-provider tier of E07 (real cache counters for the
+promotion-hysteresis default flip, end-to-end cost benchmarks); E09 archive
+indexing (superseded by the F20 read cache; revisit only on measured need).
 
 ## 0.1.0
 
