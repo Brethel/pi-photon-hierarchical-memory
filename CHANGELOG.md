@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2
+
+- `npm run build` preflight: a clear error message when run from an unpacked
+  package without tests (pre-0.2.1 tarballs) instead of a raw
+  MODULE_NOT_FOUND. Also ships `scripts/` in the package.
+
 ## 0.2.1
 
 - Ship `tests/` in the package: `npm run build` (`npm test && npm pack`) now
