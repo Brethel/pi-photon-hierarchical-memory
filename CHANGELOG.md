@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Ship `tests/` in the package: `npm run build` (`npm test && npm pack`) now
+  works from any unpacked copy, not only a repo checkout (found on Debian
+  where the tarball had no tests). Package grows 23 kB → 54 kB.
+
 ## 0.2.0 — correctness first, measurable efficiency second
 
 Correctness gates C01–C08 and enhancements E01–E08 of the v0.2 plan
